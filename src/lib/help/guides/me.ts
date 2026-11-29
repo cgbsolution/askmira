@@ -873,7 +873,7 @@ export const ME_GUIDES: Record<string, PageGuide> = {
   },
 
   "/docs/templates": {
-    summary: "Letter templates, their versions, and the values each one fills in.",
+    summary: "Letter templates, their versions and the values each one fills in, and the joining forms new joiners fill in.",
     tasks: [
       {
         title: "Change a letter's wording",
@@ -900,6 +900,14 @@ export const ME_GUIDES: Record<string, PageGuide> = {
       {
         title: "Start from the standard set",
         steps: ["Press Install seed templates to add standard Indian letters and statutory forms."],
+      },
+      {
+        title: "Change the joining form",
+        steps: [
+          "Open Joining forms and press Edit on the form.",
+          "Add, remove or move questions and sections. For each, choose what it fills on the record (or keep it with the form only), its type and whether it is required.",
+          "Use Preview to see it as the joiner will, then Save form. Forms already sent keep their questions.",
+        ],
       },
     ],
     tips: [

@@ -1,12 +1,24 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, CheckCircle2, Copy, Loader2, UserPlus } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Copy,
+  FileSignature,
+  Loader2,
+  UserCheck,
+  UserPlus,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { weeklyOffLabel } from "@/components/attendance/shared";
 import { DatePicker } from "@/components/common/DatePicker";
 import { FormField } from "@/components/common/FormField";
+import { LinkedCandidateSearch } from "@/components/onboarding/joining/LinkedCandidateSearch";
 import { pluralCount } from "@/components/onboarding/shared";
 import { InlineProblem } from "@/components/payroll-ops/shared";
 import { CustomFieldInputs, useCustomFields } from "@/components/people/CustomFields";
@@ -28,7 +40,10 @@ import {
 import { Stepper } from "@/components/ui/stepper";
 import { useAuth } from "@/context/AuthContext";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { post } from "@/lib/api";
+import { get, post } from "@/lib/api";
+import type { HolidayCalendar } from "@/lib/types";
+import type { Shift } from "@/lib/types/attendance";
+import type { JoiningPrefill, JoiningRequest, LinkedCandidate } from "@/lib/types/joining";
 import type {
   JoinerCreated,
   JoinerCreateInput,
@@ -114,20 +129,30 @@ export function JoinerWizard({
   onAdded,
   renderDoneActions,
   initial,
+  joining = null,
 }: {
   /** Fields already known, e.g. a candidate hired in AnytimeHire. */
   initial?: Partial<Values>;
+  /** A joining form the person sent back: its basic details are in `initial`,
+   *  the rest is copied onto the record when they are added. */
+  joining?: JoiningPrefill | null;
   onCancel: () => void;
   /** Fired once the joiner exists, before the done screen shows. */
   onAdded?: (created: JoinerCreated) => void;
   /** The way on from the done screen; `addAnother` starts a fresh form. */
   renderDoneActions: (created: JoinerCreated, addAnother: () => void) => React.ReactNode;
 }) {
-  const { hasRole } = useAuth();
+  const { hasRole, tenant } = useAuth();
   const isAdmin = hasRole("admin");
+  const hireLinked = Boolean(tenant?.linked_products?.interview);
+  const year = new Date().getFullYear();
+  const shifts = useApiQuery<Shift[]>("/attendance/shifts");
+  const calendars = useApiQuery<HolidayCalendar[]>(`/leave/holiday-calendars?year=${year}`);
+  const sentBack = useApiQuery<JoiningRequest[]>("/onboarding/joining-forms");
   const org = useOrgReference();
   const customFields = useCustomFields();
-  const definitions = customFields.data ?? [];
+  // Only what the workspace requires is asked here; the rest is on the profile.
+  const definitions = (customFields.data ?? []).filter((field) => field.is_required);
   const templates = useApiQuery<OnboardingTemplate[]>("/onboarding/templates");
   const active = useMemo(
     () => (templates.data ?? []).filter((template) => template.active),
@@ -146,6 +171,12 @@ export function JoinerWizard({
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [created, setCreated] = useState<JoinerCreated | null>(null);
+  const [shiftId, setShiftId] = useState<string>(NONE);
+  const [candidateCode, setCandidateCode] = useState<string | null>(joining?.candidate_code ?? null);
+  const [candidate, setCandidate] = useState<LinkedCandidate | null>(null);
+  const [form, setForm] = useState<JoiningPrefill | null>(joining);
+  const [formPick, setFormPick] = useState<string>(NONE);
+  const [fillingForm, setFillingForm] = useState(false);
 
   // A workspace with one company: every record belongs to it.
   const onlyEntity = org.entities.length === 1 ? org.entities[0].id : null;
@@ -226,7 +257,93 @@ export function JoinerWizard({
     setErrors({});
     setServerError(null);
     setCreated(null);
+    setShiftId(NONE);
+    setCandidateCode(null);
+    setCandidate(null);
+    setForm(null);
+    setFormPick(NONE);
   };
+
+  /**
+   * Put what a source knows into the form. `onlyEmpty` leaves anything already
+   * there: once a joining form filled the boxes, the joiner's own answers (their
+   * name as on their PAN, their current phone) win over AnytimeHire's.
+   */
+  const fillFrom = (known: Partial<Values>, onlyEmpty = false) =>
+    setValues((current) => {
+      const next = { ...current };
+      for (const [key, value] of Object.entries(known) as [keyof Values, string | undefined][]) {
+        const present = String(current[key] ?? "").trim();
+        if (value && !(onlyEmpty && present && present !== NONE)) {
+          (next as Record<string, string>)[key] = value;
+        }
+      }
+      // The login goes to the work email: suggest the one they gave only when
+      // HR has not typed one.
+      if (!current.work_email.trim() && known.personal_email) next.work_email = known.personal_email;
+      return next;
+    });
+
+  const fillFromCandidate = (picked: LinkedCandidate) => {
+    fillFrom(
+      {
+        first_name: picked.first_name,
+        last_name: picked.last_name,
+        phone: picked.phone ?? undefined,
+        personal_email: picked.email,
+        designation: picked.job ?? undefined,
+        department_id: picked.department_id ?? undefined,
+        location_id: picked.location_id ?? undefined,
+      },
+      form !== null,
+    );
+    setCandidateCode(picked.candidate_id);
+    setErrors({});
+    toast.success(
+      form
+        ? `${picked.candidate_id ?? picked.name} linked. Their joining form's answers were kept; only empty boxes were filled.`
+        : `Filled from ${picked.candidate_id ?? picked.name}. Check it and add the rest.`,
+    );
+  };
+
+  const fillFromForm = async (requestId: string) => {
+    setFillingForm(true);
+    try {
+      const prefill = await get<JoiningPrefill>(`/onboarding/joining-forms/${requestId}/prefill`);
+      fillFrom({
+        first_name: prefill.first_name ?? undefined,
+        last_name: prefill.last_name ?? undefined,
+        date_of_birth: prefill.date_of_birth ?? undefined,
+        gender: prefill.gender ?? undefined,
+        phone: prefill.phone ?? undefined,
+        personal_email: prefill.personal_email ?? undefined,
+      });
+      setForm(prefill);
+      if (prefill.candidate_code) setCandidateCode(prefill.candidate_code);
+      setErrors({});
+    } catch (caught) {
+      toast.error(apiMessage(caught, "That joining form could not be used."));
+    } finally {
+      setFillingForm(false);
+    }
+  };
+
+  const waitingForms = (sentBack.data ?? []).filter((row) => row.state === "submitted");
+  const activeShifts = (shifts.data ?? []).filter((shift) => shift.active);
+  const companyShift = activeShifts.find((shift) => shift.is_default) ?? null;
+  const chosenShift = activeShifts.find((shift) => shift.id === shiftId) ?? null;
+  const projectCalendar =
+    values.project_id === NONE
+      ? null
+      : ((calendars.data ?? []).find((calendar) => calendar.project_id === values.project_id) ?? null);
+  const companyCalendar = (calendars.data ?? []).find((calendar) => !calendar.project_id) ?? null;
+  const holidayLine = projectCalendar
+    ? projectCalendar.own_holidays_from
+      ? `${projectCalendar.name}'s own calendar from ${formatDay(projectCalendar.own_holidays_from, true)} · ${pluralCount(projectCalendar.holiday_count, "holiday")} in ${year}`
+      : `Company holidays${projectCalendar.own_count ? ` + ${pluralCount(projectCalendar.own_count, "project holiday")}` : ""} · ${pluralCount(projectCalendar.holiday_count, "holiday")} in ${year}`
+    : companyCalendar
+      ? `Company holidays · ${pluralCount(companyCalendar.holiday_count, "holiday")} in ${year}`
+      : "Company holidays";
 
   const submit = async () => {
     // The stepper can be clicked ahead, so every earlier step is checked again
@@ -274,6 +391,9 @@ export function JoinerWizard({
       buddy_employee_id: chosen ? (buddy?.id ?? null) : null,
       create_login: isAdmin && createLogin,
       send_welcome_email: sendWelcome,
+      shift_id: fromSelect(shiftId),
+      joining_request_id: form?.request_id ?? null,
+      candidate_code: candidateCode,
     };
     setIsSaving(true);
     setServerError(null);
@@ -331,11 +451,108 @@ export function JoinerWizard({
       <Stepper steps={STEPS} current={step} onStepClick={(index) => setStep(index)} />
 
       {step === 0 && (
+        <div className="grid gap-4">
+          {form ? (
+            <Alert>
+              <FileSignature />
+              <AlertTitle>Filled from the joining form they sent</AlertTitle>
+              <AlertDescription className="grid gap-2">
+                <span>
+                  Check these details and add the rest. When you add them, this is copied onto their record
+                  too: {form.copies.filter((line) => !line.startsWith("Not copied")).join(", ") || "nothing more"}
+                  {form.documents > 0 ? `, and ${pluralCount(form.documents, "document")} to their vault` : ""}.
+                </span>
+                {form.copies.filter((line) => line.startsWith("Not copied")).map((line) => (
+                  <span key={line} className="text-destructive">
+                    {line}
+                  </span>
+                ))}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-fit"
+                  onClick={() => setForm(null)}
+                >
+                  <X /> Don&apos;t use the joining form
+                </Button>
+              </AlertDescription>
+            </Alert>
+          ) : (
+            waitingForms.length > 0 && (
+              <div className="grid gap-2 rounded-xl border border-dashed p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                <FormField
+                  htmlFor="joiner-form"
+                  label="Fill from a joining form"
+                  hint={`${pluralCount(waitingForms.length, "joiner")} sent their joining form back.`}
+                >
+                  <Select value={formPick} onValueChange={setFormPick}>
+                    <SelectTrigger id="joiner-form" className="w-full">
+                      <SelectValue placeholder="Choose a joining form" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={NONE}>Choose who</SelectItem>
+                      {waitingForms.map((row) => (
+                        <SelectItem key={row.id} value={row.id}>
+                          {row.candidate_name ?? row.candidate_email}
+                          {row.candidate_name ? ` (${row.candidate_email})` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={formPick === NONE || fillingForm}
+                  onClick={() => void fillFromForm(formPick)}
+                >
+                  {fillingForm ? <Loader2 className="animate-spin" /> : <FileSignature />}
+                  Fill from joining form
+                </Button>
+              </div>
+            )
+          )}
         <div className="grid gap-4 sm:grid-cols-2">
           {textField("employee_code", "Employee code", {
             hint: "Letters, digits, - _ and /. It cannot change later.",
             placeholder: "e.g. EMP0042",
           })}
+          <FormField
+            htmlFor="joiner-candidate"
+            label="Candidate ID"
+            optional
+            className="min-w-0"
+            hint={
+              hireLinked
+                ? candidateCode
+                  ? `${candidateCode} is kept on their record.`
+                  : "Search AnytimeHire by Candidate ID, name or email."
+                : "Link AnytimeHire under Settings → Connectors to search its candidates here."
+            }
+          >
+            {hireLinked ? (
+              <div className="grid min-w-0 gap-2">
+                <LinkedCandidateSearch id="joiner-candidate" onPick={setCandidate} />
+                {candidate && (
+                  <div className="flex min-w-0 flex-col gap-2 rounded-lg bg-muted/60 p-2 text-sm sm:flex-row sm:items-center">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-medium">{candidate.candidate_id ?? "—"}</span> · {candidate.name}
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {[candidate.job, candidate.email].filter(Boolean).join(" · ")}
+                        {candidate.in_directory ? " · already in the directory" : ""}
+                      </span>
+                    </span>
+                    <Button type="button" size="sm" className="shrink-0" onClick={() => fillFromCandidate(candidate)}>
+                      <UserCheck /> Fill from candidate
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Input id="joiner-candidate" disabled placeholder="AnytimeHire is not linked" />
+            )}
+          </FormField>
           {textField("first_name", "First name")}
           {textField("last_name", "Last name", { optional: true })}
           <FormField htmlFor="joiner-gender" label="Gender" optional>
@@ -373,6 +590,7 @@ export function JoinerWizard({
             hint: isAdmin ? "Their login is sent here." : undefined,
           })}
           {textField("personal_email", "Personal email", { type: "email", optional: true })}
+        </div>
         </div>
       )}
 
@@ -508,6 +726,43 @@ export function JoinerWizard({
               </FormField>
             )}
             <FormField
+              htmlFor="joiner-shift"
+              label="Week off"
+              hint={
+                chosenShift
+                  ? `${chosenShift.name}, from their joining date.`
+                  : companyShift
+                    ? `The company's: ${companyShift.name} — ${weeklyOffLabel(companyShift)} off.`
+                    : "The company's work week."
+              }
+            >
+              <Select value={shiftId} disabled={shifts.isLoading} onValueChange={setShiftId}>
+                <SelectTrigger id="joiner-shift" className="w-full">
+                  <SelectValue placeholder={shifts.isLoading ? "Loading work weeks…" : undefined} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>Company&apos;s work week</SelectItem>
+                  {activeShifts.map((shift) => (
+                    <SelectItem key={shift.id} value={shift.id}>
+                      {shift.name} — {weeklyOffLabel(shift)} off
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+            <FormField
+              htmlFor="joiner-holidays"
+              label="Holiday calendar"
+              hint="Follows their project. Work location adds its state's holidays."
+            >
+              <div
+                id="joiner-holidays"
+                className="flex min-h-11 items-center rounded-lg border border-dashed bg-muted/40 px-3 text-sm"
+              >
+                {calendars.isLoading ? "Loading…" : holidayLine}
+              </div>
+            </FormField>
+            <FormField
               htmlFor="joiner-probation"
               label="Probation"
               hint={probationEnd ? `Ends ${formatDay(probationEnd, true)}.` : undefined}
@@ -530,7 +785,7 @@ export function JoinerWizard({
           </div>
           {definitions.length > 0 && (
             <div className="grid gap-3 border-t pt-4">
-              <p className="text-sm font-semibold">More details</p>
+              <p className="text-sm font-semibold">Required by your workspace</p>
               <CustomFieldInputs
                 fields={definitions}
                 values={custom}
@@ -663,6 +918,9 @@ export function JoinerWizard({
                   : null,
                 values.date_of_joining ? `joins ${formatDay(values.date_of_joining, true)}` : null,
                 manager ? `reports to ${manager.label}` : null,
+                chosenShift ? `week off ${weeklyOffLabel(chosenShift)}` : null,
+                candidateCode,
+                form ? "details from their joining form" : null,
               ]
                 .filter(Boolean)
                 .join(" · ")}
@@ -737,6 +995,20 @@ function JoinerDone({ created, actions }: { created: JoinerCreated; actions: Rea
                 ? `Onboarding started on “${created.checklist_name}”.`
                 : "No checklist was started."}
             </li>
+            {created.shift_name && <li>Work week: {created.shift_name}, from their joining date.</li>}
+            {(created.copied_from_form ?? []).length > 0 && (
+              <li>
+                From their joining form:{" "}
+                {(created.copied_from_form ?? []).filter((line) => !line.startsWith("Not copied")).join(", ")}.
+                {(created.copied_from_form ?? [])
+                  .filter((line) => line.startsWith("Not copied"))
+                  .map((line) => (
+                    <span key={line} className="block text-destructive">
+                      {line} — add it on their profile.
+                    </span>
+                  ))}
+              </li>
+            )}
             <li>
               {login
                 ? emailed

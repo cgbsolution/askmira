@@ -44,7 +44,7 @@ import type {
   NomineePurpose,
   ProfileSection,
 } from "@/lib/types/people";
-import { formatDay } from "@/lib/utils";
+import { formatDate, formatDay } from "@/lib/utils";
 
 function day(value: string | null | undefined): string | null {
   return value ? formatDay(value, true) : null;
@@ -673,7 +673,7 @@ export function HiringSnapshotCard({ snapshot }: { snapshot: Record<string, unkn
     <Card tier="tier1">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-base">
-          <Briefcase className="size-4 text-brand-600" /> From the offer
+          <Briefcase className="size-4 text-brand-600" /> From hiring
         </CardTitle>
         <CardDescription>
           Visible to HR only. The candidate&apos;s fit score is shown with its signals on the candidate
@@ -681,6 +681,12 @@ export function HiringSnapshotCard({ snapshot }: { snapshot: Record<string, unkn
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <DetailItem label="Candidate ID (AnytimeHire)">{text("anytimehire_candidate_id")}</DetailItem>
+        <DetailItem label="Joining form">
+          {text("joining_form")
+            ? `${text("joining_form")}${text("joining_form_sent_back_at") ? `, sent back ${formatDate(text("joining_form_sent_back_at") as string)}` : ""}`
+            : null}
+        </DetailItem>
         <DetailItem label="Offer">{text("offer_code")}</DetailItem>
         <DetailItem label="Source">{text("source")}</DetailItem>
         <DetailItem label="Notice period at offer">

@@ -1,6 +1,7 @@
 "use client";
 
 import { UserX } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
 import React from "react";
 
 import { EmptyState } from "@/components/common/EmptyState";
@@ -9,6 +10,7 @@ import { CompanyDocumentsPanel } from "@/components/docs/CompanyDocuments";
 import { DocumentsPanel } from "@/components/docs/DocumentsPanel";
 import { LetterheadPanel } from "@/components/docs/LetterheadPanel";
 import { LettersPanel } from "@/components/docs/LettersPanel";
+import { JoiningTemplatesPanel } from "@/components/onboarding/joining/JoiningTemplatesPanel";
 import { TemplatesPanel } from "@/components/docs/TemplatesPanel";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -114,12 +116,29 @@ export function LetterheadView() {
 }
 
 export function TemplatesView() {
+  const router = useRouter();
+  const tab = useSearchParams().get("tab") === "joining" ? "joining" : "letters";
   return (
     <PageShell
-      title="Letter templates"
-      description="Templates with merge fields, approval and signature rules. Edits are versioned."
+      title="Templates"
+      description="Letters with merge fields, approval and signature rules, and the joining forms new joiners fill in."
     >
-      <TemplatesPanel />
+      <Tabs
+        value={tab}
+        onValueChange={(next) => router.replace(next === "joining" ? "/docs/templates?tab=joining" : "/docs/templates")}
+        className="gap-4"
+      >
+        <TabsList>
+          <TabsTrigger value="letters">Letters</TabsTrigger>
+          <TabsTrigger value="joining">Joining forms</TabsTrigger>
+        </TabsList>
+        <TabsContent value="letters">
+          <TemplatesPanel />
+        </TabsContent>
+        <TabsContent value="joining">
+          <JoiningTemplatesPanel />
+        </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }

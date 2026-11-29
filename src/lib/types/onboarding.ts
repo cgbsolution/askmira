@@ -119,6 +119,12 @@ export interface JoinerCreateInput {
   /** Admins only. */
   create_login: boolean;
   send_welcome_email: boolean;
+  /** Their work week from the joining date; null: the company's. */
+  shift_id?: string | null;
+  /** A joining form they sent back: fills the rest of the record. */
+  joining_request_id?: string | null;
+  /** Their AnytimeHire Candidate ID (CAND-00042). */
+  candidate_code?: string | null;
 }
 
 export interface JoinerCreated {
@@ -130,6 +136,10 @@ export interface JoinerCreated {
   checklist_name: string | null;
   /** Carries the one-time password; null when no login was asked for. */
   login: ManagedUserCreated | null;
+  /** The work week given, when one was chosen. */
+  shift_name?: string | null;
+  /** What a joining form filled in, in words ("Addresses", "Not copied: …"). */
+  copied_from_form?: string[];
 }
 
 export interface PlanProgress {

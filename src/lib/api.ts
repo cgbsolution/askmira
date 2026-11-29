@@ -41,12 +41,14 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 const UPLOAD_TIMEOUT = 5 * 60_000;
 
 /** Pages that must not bounce to sign-in on a 401 (they are the sign-in flow, or public). */
-const PUBLIC_PATH_PREFIXES = ["/signin", "/careers", "/candidate", "/interview", "/kiosk", "/act", "/letter/", "/showcase/"];
+const PUBLIC_PATH_PREFIXES = ["/signin", "/careers", "/candidate", "/interview", "/kiosk", "/act", "/letter/", "/joining/", "/showcase/"];
 
 export class ApiError extends Error {
   constructor(
     public status: number,
     public detail: string,
+    /** The server's `detail` as sent, when it is more than a sentence (per-field problems). */
+    public payload?: unknown,
   ) {
     super(detail);
     this.name = "ApiError";
@@ -168,13 +170,15 @@ async function send(path: string, options: ApiOptions): Promise<Response> {
     const detail =
       typeof payload?.detail === "string"
         ? payload.detail
-        : [502, 503, 504].includes(response.status)
+        : typeof payload?.detail?.message === "string"
+          ? payload.detail.message
+          : [502, 503, 504].includes(response.status)
           ? "AskMiraa is restarting or briefly unavailable. Please try again in a minute."
           : `Request failed with status ${response.status}`;
     if (response.status === 401 && !skipAuthRedirect && !isPublicPage()) {
       window.location.href = "/signin?expired=1";
     }
-    throw new ApiError(response.status, detail);
+    throw new ApiError(response.status, detail, payload?.detail);
   }
   return response;
 }
