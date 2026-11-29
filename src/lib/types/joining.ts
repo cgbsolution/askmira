@@ -150,6 +150,8 @@ export interface LinkedCandidates {
   brand: string;
   candidates: LinkedCandidate[];
   error?: string;
+  /** Said when AnytimeHire can only search part of the way (an older version there). */
+  notice?: string | null;
 }
 
 export const JOINING_STATE: Record<JoiningState, string> = {
