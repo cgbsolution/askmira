@@ -7,10 +7,10 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DatePicker } from "@/components/common/DatePicker";
 import { FormField } from "@/components/common/FormField";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
-  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ApiError, post, put } from "@/lib/api";
-import type { HolidayCalendar, HolidayCopyResult } from "@/lib/types";
+import type { HolidayCalendar, HolidayCopyResult, HolidayLayers } from "@/lib/types";
 import { formatDay, toISODate } from "@/lib/utils";
 
 /** The holiday table's calendar filter: every calendar, the company's, or a project id. */
@@ -64,15 +64,43 @@ function skippedText(result: HolidayCopyResult): string {
     .join(" · ");
 }
 
+const LAYERS: { key: keyof HolidayLayers; label: string; hint: string }[] = [
+  { key: "national", label: "National holidays", hint: "The company's, the same in every state." },
+  { key: "state", label: "State holidays", hint: "For the state or office each person works in." },
+  { key: "own", label: "Project holidays", hint: "Added here, for this project only." },
+];
+
+/** "National, state and project holidays", or "No holidays" when every switch is off. */
+export function layersText(layers: HolidayLayers): string {
+  const on = [
+    layers.national && "national",
+    layers.state && "state",
+    layers.own && "project",
+  ].filter(Boolean) as string[];
+  if (on.length === 0) return "No holidays";
+  const words = on.length > 1 ? `${on.slice(0, -1).join(", ")} and ${on[on.length - 1]}` : on[0];
+  return `${words[0].toUpperCase()}${words.slice(1)} holidays`;
+}
+
+/** Said wherever it matters: the state comes from the work location. */
+export function NoLocationNotice({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <Alert variant="warning">
+      <AlertDescription>
+        {count === 1 ? "1 person has" : `${count} people have`} no work location, so{" "}
+        {count === 1 ? "they get" : "none of them gets"} no state holidays. Set the work location on
+        {count === 1 ? " their profile" : " each profile"}.
+      </AlertDescription>
+    </Alert>
+  );
+}
+
 /**
- * A project's holiday calendar: who it covers, and whether it follows the
- * company's or keeps its own.
- *
- * Its own calendar runs from a date: from then the company's holidays stop
- * applying to the project's people, before it they still do — a month already
- * worked out keeps the holidays it was paid for. Turning it on can start the
- * calendar with the company's holidays, so HR only changes what the client
- * does differently.
+ * Which holidays a project's people get: the company's national ones, the
+ * state ones for where each person works, and the project's own. Each switch
+ * starts on a date; holidays before it stay as they were, so a month already
+ * worked out keeps the holidays it was paid for. All off: no holidays.
  */
 export function ProjectCalendarCard({
   calendar,
@@ -81,80 +109,111 @@ export function ProjectCalendarCard({
 }: {
   calendar: HolidayCalendar;
   year: number;
-  onChanged: () => void;
+  /** Given the calendar as saved, so the next change starts from it at once. */
+  onChanged: (saved: HolidayCalendar) => void;
 }) {
-  const [editing, setEditing] = useState<"start" | "date" | null>(null);
-  const [leaving, setLeaving] = useState(false);
-  const today = toISODate(new Date());
-  const own = calendar.own_holidays_from;
+  const [wanted, setWanted] = useState<Partial<HolidayLayers> | null>(null);
+  const [cancelling, setCancelling] = useState<number | null>(null);
+  const now: HolidayLayers = {
+    national: calendar.national,
+    state: calendar.state,
+    own: calendar.own,
+  };
+  const planned = cancelling === null ? null : calendar.upcoming[cancelling];
 
   return (
     <Card tier="tier1">
       <CardHeader>
-        <CardTitle>{calendar.name} holiday calendar</CardTitle>
+        <CardTitle>{calendar.name}: which holidays its people get</CardTitle>
         <CardDescription>
-          {people(calendar.headcount)} on this project · {plural(calendar.holiday_count, "holiday")}{" "}
-          in {year}, {calendar.own_count} of them its own
+          {people(calendar.headcount)} on this project. State and project decide together: each
+          person gets what is switched on here for the state they work in.
         </CardDescription>
-        <CardAction className="flex items-center gap-2">
-          <Label htmlFor="own-calendar" className="text-sm font-normal text-muted-foreground">
-            Own calendar
-          </Label>
-          <Switch
-            id="own-calendar"
-            checked={own !== null}
-            onCheckedChange={(next) => (next ? setEditing("start") : setLeaving(true))}
-          />
-        </CardAction>
       </CardHeader>
-      <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
-        {own ? (
-          <p>
-            Keeps its own calendar from{" "}
-            <span className="font-medium text-foreground">{formatDay(own, true)}</span>. From that
-            day the company&apos;s holidays no longer apply to its people — only the ones on this
-            calendar. Days before it keep the company&apos;s holidays.
-          </p>
-        ) : (
-          <p>
-            Follows the company calendar: its people get the company&apos;s holidays plus any added
-            here for {calendar.name}. Turn on its own calendar when the client keeps a different
-            list.
-          </p>
-        )}
-        {own && own > today && (
-          <Button variant="outline" size="sm" onClick={() => setEditing("date")}>
-            Change date
-          </Button>
-        )}
+      <CardContent className="grid gap-4">
+        <div className="grid gap-3 md:grid-cols-3">
+          {LAYERS.map((layer) => (
+            <div
+              key={layer.key}
+              className="flex items-start justify-between gap-3 rounded-lg border border-border px-3 py-2.5"
+            >
+              <div>
+                <Label htmlFor={`layer-${layer.key}`}>{layer.label}</Label>
+                <p className="text-xs text-muted-foreground">{layer.hint}</p>
+              </div>
+              <Switch
+                id={`layer-${layer.key}`}
+                checked={now[layer.key]}
+                onCheckedChange={(on) => setWanted({ [layer.key]: on })}
+              />
+            </div>
+          ))}
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {calendar.since ? `Since ${formatDay(calendar.since, true)}: ` : "Now: "}
+          <span className="font-medium text-foreground">{layersText(now)}</span>.
+          {!now.own &&
+            calendar.own_count > 0 &&
+            ` Its own ${plural(calendar.own_count, "holiday")} are kept, off: see them under Every calendar.`}
+        </p>
+        {calendar.upcoming.map((change, index) => (
+          <div
+            key={change.effective_from}
+            className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/60 px-3 py-2 text-sm"
+          >
+            <span>
+              From {formatDay(change.effective_from, true)}:{" "}
+              <span className="font-medium">{layersText(change)}</span>
+            </span>
+            <Button variant="outline" size="sm" onClick={() => setCancelling(index)}>
+              Cancel change
+            </Button>
+          </div>
+        ))}
+        {calendar.state && <NoLocationNotice count={calendar.without_location} />}
       </CardContent>
 
-      <OwnCalendarDialog
+      <LayersDialog
         calendar={calendar}
-        mode={editing}
+        now={now}
+        wanted={wanted}
         year={year}
-        onClose={() => setEditing(null)}
-        onSaved={() => {
-          setEditing(null);
-          onChanged();
+        onClose={() => setWanted(null)}
+        onSaved={(saved) => {
+          setWanted(null);
+          onChanged(saved);
         }}
       />
       <ConfirmDialog
-        open={leaving}
-        onOpenChange={setLeaving}
-        title="Follow the company calendar again?"
-        description={`The company's holidays apply to the ${people(calendar.headcount)} on ${calendar.name} again. Its own ${plural(calendar.own_count, "holiday")} stay on its calendar too — remove any that repeat the company's.`}
-        confirmLabel="Follow the company calendar"
+        open={planned !== null}
+        onOpenChange={(open) => !open && setCancelling(null)}
+        title="Cancel this planned change?"
+        description={
+          planned
+            ? `${calendar.name} keeps the holidays it has before ${formatDay(planned.effective_from, true)}. Any change planned after that day is cancelled too.`
+            : ""
+        }
+        confirmLabel="Cancel the change"
+        cancelLabel="Keep it"
         onConfirm={async () => {
+          if (!planned || cancelling === null) return;
+          // What is in force the day before, set again from that day.
+          const before = cancelling > 0 ? calendar.upcoming[cancelling - 1] : now;
           try {
-            await put(`/leave/holiday-calendars/${calendar.project_id}?year=${year}`, {
-              own_holidays_from: null,
-            });
-            toast.success(`${calendar.name} follows the company calendar`);
-            setLeaving(false);
-            onChanged();
+            const saved = await put<HolidayCalendar>(
+              `/leave/holiday-calendars/${calendar.project_id}?year=${year}`,
+              {
+                national: before.national,
+                state: before.state,
+                own: before.own,
+                effective_from: planned.effective_from,
+              },
+            );
+            toast.success("Planned change cancelled");
+            setCancelling(null);
+            onChanged(saved);
           } catch (error) {
-            toast.error(errorText(error, "Could not change the calendar."));
+            toast.error(errorText(error, "Could not cancel the change."));
             throw error;
           }
         }}
@@ -163,93 +222,131 @@ export function ProjectCalendarCard({
   );
 }
 
-function OwnCalendarDialog({
+function LayersDialog({
   calendar,
-  mode,
+  now,
+  wanted,
   year,
   onClose,
   onSaved,
 }: {
   calendar: HolidayCalendar;
-  mode: "start" | "date" | null;
+  now: HolidayLayers;
+  /** The switch pressed on the card; null when closed. */
+  wanted: Partial<HolidayLayers> | null;
   year: number;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (saved: HolidayCalendar) => void;
 }) {
   const today = toISODate(new Date());
+  // Only what HR changes is sent: the rest keep what they are on the date
+  // chosen, planned changes included, so no change undoes another.
+  const [changes, setChanges] = useState<Partial<HolidayLayers>>({});
   const [from, setFrom] = useState(today);
-  const [seed, setSeed] = useState(true);
+  const [copy, setCopy] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    if (!mode) return;
-    setFrom(calendar.own_holidays_from && calendar.own_holidays_from >= today ? calendar.own_holidays_from : today);
-    setSeed(mode === "start");
-  }, [mode, calendar.own_holidays_from, today]);
+    if (!wanted) return;
+    setChanges(wanted);
+    setFrom(toISODate(new Date()));
+    setCopy(false);
+  }, [wanted]);
+
+  const onTheDay: HolidayLayers =
+    [...calendar.upcoming].reverse().find((change) => change.effective_from <= from) ?? now;
+  const layers: HolidayLayers = {
+    national: changes.national ?? onTheDay.national,
+    state: changes.state ?? onTheDay.state,
+    own: changes.own ?? onTheDay.own,
+  };
+  const turningOff =
+    (onTheDay.national && !layers.national) || (onTheDay.state && !layers.state);
+  const canCopy = turningOff && layers.own;
+  const replaces = calendar.upcoming.filter((change) => from && change.effective_from >= from);
 
   const save = async () => {
     setIsSaving(true);
     try {
       const saved = await put<HolidayCalendar>(
         `/leave/holiday-calendars/${calendar.project_id}?year=${year}`,
-        { own_holidays_from: from, copy_company_holidays: seed },
+        { ...changes, effective_from: from, copy_company_holidays: canCopy && copy },
       );
       const copied = saved.copied;
-      toast.success(
-        mode === "start"
-          ? `${calendar.name} keeps its own holiday calendar`
-          : `${calendar.name}'s own calendar starts ${formatDay(from, true)}`,
-        {
-          description: copied
-            ? copied.copied > 0
-              ? `${plural(copied.copied, "company holiday")} copied — remove the ones the client does not give.`
-              : "No company holidays to copy from that date."
-            : undefined,
-        },
-      );
-      onSaved();
+      toast.success(`${calendar.name}: ${layersText(layers).toLowerCase()} from ${formatDay(from, true)}`, {
+        description: copied
+          ? copied.copied > 0
+            ? `${plural(copied.copied, "company holiday")} copied. Remove the ones the client does not give.`
+            : "There were no company holidays to copy from that date."
+          : undefined,
+      });
+      onSaved(saved);
     } catch (error) {
-      toast.error(errorText(error, "Could not change the calendar."));
+      toast.error(errorText(error, "Could not change the holidays."));
     } finally {
       setIsSaving(false);
     }
   };
 
   return (
-    <Dialog open={mode !== null} onOpenChange={(next) => !next && onClose()}>
+    <Dialog open={wanted !== null} onOpenChange={(next) => !next && !isSaving && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {mode === "start" ? `Give ${calendar.name} its own calendar` : "Change the start date"}
-          </DialogTitle>
+          <DialogTitle>Change {calendar.name}&apos;s holidays</DialogTitle>
           <DialogDescription>
-            From this date the company&apos;s holidays stop applying to the{" "}
-            {people(calendar.headcount)} on {calendar.name}; only the holidays on its own calendar
-            do. Days before it keep the company&apos;s holidays.
+            For the {people(calendar.headcount)} on it. Holidays before the date stay as they are.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">
-          <FormField htmlFor="own-calendar-from" label="From">
-            <DatePicker id="own-calendar-from" value={from} min={today} required onChange={setFrom} />
-          </FormField>
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <Label htmlFor="own-calendar-seed">Start with the company&apos;s holidays</Label>
-              <p className="text-xs text-muted-foreground">
-                Copies the company&apos;s holidays from that date onto this calendar, so you only
-                change what the client does differently.
-              </p>
+          {LAYERS.map((layer) => (
+            <div key={layer.key} className="flex items-center justify-between gap-3">
+              <Label htmlFor={`change-${layer.key}`}>{layer.label}</Label>
+              <Switch
+                id={`change-${layer.key}`}
+                checked={layers[layer.key]}
+                onCheckedChange={(on) => setChanges((current) => ({ ...current, [layer.key]: on }))}
+              />
             </div>
-            <Switch id="own-calendar-seed" checked={seed} onCheckedChange={setSeed} />
-          </div>
+          ))}
+          <FormField htmlFor="layers-from" label="From">
+            <DatePicker id="layers-from" value={from} min={today} required onChange={setFrom} />
+          </FormField>
+          {canCopy && (
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <Label htmlFor="layers-copy">Copy them to the project first</Label>
+                <p className="text-xs text-muted-foreground">
+                  Puts the holidays being switched off on the project&apos;s own list, so you only
+                  change what the client does differently. Leave it off to simply stop them.
+                </p>
+              </div>
+              <Switch id="layers-copy" checked={copy} onCheckedChange={setCopy} />
+            </div>
+          )}
+          {!layers.national && !layers.state && !layers.own && (
+            <Alert variant="warning">
+              <AlertDescription>
+                With everything off, these people get no holidays. Anyone who does not work on one
+                is marked absent.
+              </AlertDescription>
+            </Alert>
+          )}
+          {replaces.length > 0 && (
+            <Alert>
+              <AlertDescription>
+                This replaces the change planned from{" "}
+                {replaces.map((change) => formatDay(change.effective_from, true)).join(", ")}.
+              </AlertDescription>
+            </Alert>
+          )}
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" disabled={isSaving} onClick={onClose}>
             Cancel
           </Button>
           <Button disabled={!from || from < today || isSaving} onClick={() => void save()}>
             {isSaving && <Loader2 className="animate-spin" />}
-            {mode === "start" ? "Use its own calendar" : "Save"}
+            Save
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -285,7 +382,7 @@ export function CopyHolidaysDialog({
   const others = calendars.filter(
     (calendar) => calendar.project_id && calendar.project_id !== target?.project_id,
   );
-  const pointless = source === COMPANY_CALENDAR && target?.own_holidays_from === null;
+  const pointless = source === COMPANY_CALENDAR && Boolean(target?.national && target.state);
 
   const copy = async () => {
     if (!target) return;
@@ -327,7 +424,7 @@ export function CopyHolidaysDialog({
           label="Copy from"
           hint={
             pointless
-              ? `${target?.name} follows the company calendar, so its people already get these. Copying them helps once it keeps its own calendar.`
+              ? `${target?.name}'s people already get the company's holidays. Copying them helps once national or state holidays are switched off.`
               : undefined
           }
         >

@@ -42,7 +42,7 @@ import type { EmployeeInput, EmployeeRecord, EmploymentType, Gender } from "@/li
 import { DatePicker } from "@/components/common/DatePicker";
 import { formatDay, todayISO } from "@/lib/utils";
 
-/** What the Status list offers: the statuses, plus Absconding — exited, recorded as absconding. */
+/** What the Status list offers: the statuses, plus Abscond — exited, stored as "absconding". */
 type StatusChoice = EmploymentStatus | "absconding";
 
 const STATUS_CHOICES: { value: StatusChoice; label: string; leaving?: boolean }[] = [
@@ -51,7 +51,7 @@ const STATUS_CHOICES: { value: StatusChoice; label: string; leaving?: boolean }[
   { value: "on_leave", label: EMPLOYMENT_STATUS.on_leave.label },
   { value: "pre_joining", label: EMPLOYMENT_STATUS.pre_joining.label },
   { value: "exited", label: EMPLOYMENT_STATUS.exited.label, leaving: true },
-  { value: "absconding", label: "Absconding", leaving: true },
+  { value: "absconding", label: "Abscond", leaving: true },
 ];
 
 const isLeaving = (choice: StatusChoice) => choice === "exited" || choice === "absconding";
@@ -123,7 +123,7 @@ function toPayload(
   record?: EmployeeRecord,
 ): EmployeeInput {
   const text = (value: string) => (value.trim() === "" ? null : value.trim());
-  // Exited keeps how an exit under Exits recorded it (resignation…); Absconding says so.
+  // Exited keeps how an exit under Exits recorded it (resignation…); Abscond says so.
   const keptExitType = record?.exit_type && record.exit_type !== "absconding" ? record.exit_type : null;
   const exitType =
     values.status === "absconding" ? "absconding" : values.status === "exited" ? keptExitType : null;
@@ -334,7 +334,7 @@ export function EmployeeForm({
       )}
     </FormField>
   );
-  // Leaving now: the record was not already exited and Exited or Absconding is picked.
+  // Leaving now: the record was not already exited and Exited or Abscond is picked.
   const leavingNow = !isCreate && record?.status !== "exited" && isLeaving(values.status);
 
   return (
@@ -554,7 +554,7 @@ export function EmployeeForm({
             hint={
               isCreate
                 ? undefined
-                : "Exited or Absconding records that they have left. Clearance and a final settlement, if needed, are under Employees → Exits."
+                : "Exited or Abscond records that they have left. Clearance and a final settlement, if needed, are under Employees → Exits."
             }
           >
             <Select value={values.status} onValueChange={(v) => set("status", v as StatusChoice)}>
@@ -596,7 +596,7 @@ export function EmployeeForm({
         {leavingNow && (
           <Alert variant="warning">
             <AlertDescription>
-              Saving marks {personName(record)} as {values.status === "absconding" ? "absconding" : "exited"}
+              Saving marks {personName(record)} as {values.status === "absconding" ? "abscond" : "exited"}
               {values.date_of_exit ? ` with the last working day ${formatDay(values.date_of_exit, true)}` : ""}.
               Their login is switched off, and payroll includes them up to the month of that day, not after.
               If clearance or a final settlement is needed, run it under Employees → Exits.

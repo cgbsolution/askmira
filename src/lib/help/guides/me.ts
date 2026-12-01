@@ -241,13 +241,14 @@ export const ME_GUIDES: Record<string, PageGuide> = {
         ],
       },
       {
-        title: "Give a project its own holiday calendar",
+        title: "Choose a project's holidays, by state too",
         roles: [...HR],
         steps: [
-          "Open the Setup tab and, above the Holidays table, pick the project in the Calendar list.",
-          "Add holiday adds one for that project's people only — a client's holiday for the people deployed there.",
-          "When the client keeps a different list altogether, turn on Own calendar and choose the date it starts. Start with the company's holidays copies the company's from that date; then remove the ones the client does not give and add the ones it does.",
-          "From that date the company's holidays no longer apply to the project's people; days before it keep them. Copy holidays brings a year's list over from the company calendar or another project.",
+          "Open the Setup tab and, above the Holidays table, pick the project in the Calendar list. Pick a state as well to see what its people in that state get.",
+          "Switch National, State or Project holidays on or off and choose the date it starts. With all three off, the project's people get no holidays. Days before the date stay as they are.",
+          "When you switch holidays off, Copy them to the project first puts them on its own list, so you only remove what the client does not give.",
+          "State holidays follow each person's work location. A notice counts the people with none: they get no state holidays until it is set on their profile.",
+          "Add holiday adds one for the project only, for one state of it if you choose. Copy holidays brings a year's list over from another calendar.",
         ],
       },
       {
@@ -429,13 +430,21 @@ export const ME_GUIDES: Record<string, PageGuide> = {
     tasks: [
       {
         title: "Define a shift",
-        steps: ["In the Shifts tab press New shift: start, end, breaks, grace and half-day rules. Make default sets the usual one."],
+        steps: [
+          "In the Shifts tab press New shift: start, end, breaks, grace and half-day rules.",
+          "Choose the Working week: five days, six days, alternate Saturdays, or your own.",
+          "On the Off-day calendar, press a date to make it off, or an off day to make it a working day; press it again to undo. The line below counts the month's working days.",
+          "For a team working 28 days a month, choose No fixed day and press the dates that are off, month by month.",
+          "The three dots on a shift open View, Edit, Duplicate and Make default. Duplicate starts a new shift with the same settings.",
+        ],
       },
       {
-        title: "Assign shifts and rosters",
+        title: "Decide who works which shift",
         steps: [
-          "Create rotations in Rosters with New roster.",
-          "In Assignments, choose an employee and assign a shift or roster for a date range; End stops one.",
+          "A person's own shift or roster comes first, then their project's shift, then their company's work week, then the default shift.",
+          "For everyone on a project: in Assignments, press Set shift beside the project and choose the date it starts. Earlier days keep the shift they had.",
+          "For one person: in Assignments, choose the employee and assign a shift or roster for a date range; End stops one. Create rotations in Rosters with New roster.",
+          "For a new joiner: choose Week off in Job details when you add them. See the off days shows its calendar.",
         ],
       },
       {

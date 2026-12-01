@@ -18,13 +18,13 @@ export const EMPLOYMENT_STATUS: Record<EmploymentStatus, { label: string; varian
   pre_joining: { label: "Pre-joining", variant: "outline" },
 };
 
-/** Somebody recorded as having left without notice: status exited, shown as Absconding. */
+/** Somebody recorded as having left without notice: status exited, shown as Abscond. */
 export const ABSCONDING: { label: string; variant: BadgeVariant } = {
-  label: "Absconding",
+  label: "Abscond",
   variant: "destructive",
 };
 
-/** The status as HR reads it: "Absconding" for a leaver who absconded, else the status. */
+/** The status as HR reads it: "Abscond" for a leaver who absconded, else the status. */
 export function statusMeta(
   status: EmploymentStatus,
   exitType?: string | null,

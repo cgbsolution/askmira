@@ -1,7 +1,7 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { Clock, Loader2, Pencil, Plus } from "lucide-react";
+import { Clock, Copy, Eye, Loader2, MoreHorizontal, Pencil, Plus, Star } from "lucide-react";
 import React, { useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -18,6 +18,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -25,9 +32,17 @@ import { Switch } from "@/components/ui/switch";
 import { useOrgReference } from "@/components/people/useOrgReference";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { post, put, type ApiError } from "@/lib/api";
-import type { Shift, ShiftCreateInput, ShiftInput, ShiftUpdateInput } from "@/lib/types/attendance";
+import type {
+  Shift,
+  ShiftCalendarDays,
+  ShiftCreateInput,
+  ShiftInput,
+  ShiftUpdateInput,
+} from "@/lib/types/attendance";
 import { cn } from "@/lib/utils";
 
+import { OffDayCalendar } from "./OffDayCalendar";
+import { ShiftViewDialog } from "./ShiftViewDialog";
 import {
   errorDetail,
   MONTH_WEEKS,
@@ -61,6 +76,9 @@ export function ShiftsTab() {
     "/attendance/shifts?include_inactive=true",
   );
   const [editing, setEditing] = useState<Shift | "new" | null>(null);
+  /** With `editing` "new": the shift the new one starts as a copy of. */
+  const [copyOf, setCopyOf] = useState<Shift | null>(null);
+  const [viewing, setViewing] = useState<Shift | null>(null);
   const [defaulting, setDefaulting] = useState<string | null>(null);
   const org = useOrgReference();
   const shifts = [...(data ?? [])].sort(
@@ -84,6 +102,16 @@ export function ShiftsTab() {
     } finally {
       setDefaulting(null);
     }
+  };
+
+  const edit = (shift: Shift) => {
+    setViewing(null);
+    setEditing(shift);
+  };
+  const duplicate = (shift: Shift) => {
+    setViewing(null);
+    setCopyOf(shift);
+    setEditing("new");
   };
 
   const site = (shift: Shift) =>
@@ -174,24 +202,42 @@ export function ShiftsTab() {
       id: "actions",
       header: () => <span className="sr-only">Actions</span>,
       enableHiding: false,
-      meta: { className: "text-right", cellClassName: "whitespace-nowrap", text: false },
+      meta: { className: "w-12 text-right", text: false },
       cell: ({ row: { original: shift } }) => (
-        <>
-          {!shift.is_default && shift.active && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              size="sm"
-              disabled={defaulting !== null}
-              onClick={() => void makeDefault(shift)}
+              size="icon-sm"
+              disabled={defaulting === shift.id}
+              aria-label={`Actions for ${shift.name}`}
             >
-              {defaulting === shift.id && <Loader2 className="animate-spin" />}
-              Make default
+              {defaulting === shift.id ? <Loader2 className="animate-spin" /> : <MoreHorizontal />}
             </Button>
-          )}
-          <Button variant="ghost" size="sm" onClick={() => setEditing(shift)}>
-            <Pencil /> Edit
-          </Button>
-        </>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setViewing(shift)}>
+              <Eye /> View
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => edit(shift)}>
+              <Pencil /> Edit
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => duplicate(shift)}>
+              <Copy /> Duplicate
+            </DropdownMenuItem>
+            {!shift.is_default && shift.active && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  disabled={defaulting !== null}
+                  onSelect={() => void makeDefault(shift)}
+                >
+                  <Star /> Make default
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       ),
     },
   ];
@@ -201,9 +247,16 @@ export function ShiftsTab() {
       <DataTable
         tier="tier1"
         title="Shifts"
-        description="Working hours, grace periods and the thresholds for a half or full day."
+        description="Working hours, off days, grace periods and the thresholds for a half or full day."
         actions={
-          <Button size="sm" className="h-9" onClick={() => setEditing("new")}>
+          <Button
+            size="sm"
+            className="h-9"
+            onClick={() => {
+              setCopyOf(null);
+              setEditing("new");
+            }}
+          >
             <Plus /> New shift
           </Button>
         }
@@ -237,8 +290,18 @@ export function ShiftsTab() {
         }}
       />
 
+      <ShiftViewDialog
+        shift={viewing}
+        site={viewing ? site(viewing) : ""}
+        entities={org.entities}
+        onClose={() => setViewing(null)}
+        onEdit={edit}
+        onDuplicate={duplicate}
+      />
       <ShiftDialog
         target={editing}
+        copyOf={copyOf}
+        takenCodes={shifts.map((shift) => shift.code)}
         onClose={() => setEditing(null)}
         onSaved={() => {
           setEditing(null);
@@ -262,6 +325,7 @@ interface ShiftForm {
   is_night_shift: boolean;
   weekly_off_days: number[];
   alternate_off_weeks: Record<string, number[]>;
+  calendar_days: ShiftCalendarDays;
   active: boolean;
   allowance_per_day: string;
   allowance_name: string;
@@ -286,6 +350,7 @@ const EMPTY_FORM: ShiftForm = {
   is_night_shift: false,
   weekly_off_days: [],
   alternate_off_weeks: {},
+  calendar_days: {},
   active: true,
   allowance_per_day: "",
   allowance_name: "",
@@ -294,6 +359,75 @@ const EMPTY_FORM: ShiftForm = {
   location_id: ANY_SITE,
   work_area: "",
 };
+
+function toForm(shift: Shift): ShiftForm {
+  return {
+    code: shift.code,
+    name: shift.name,
+    start_time: shortTime(shift.start_time),
+    end_time: shortTime(shift.end_time),
+    break_minutes: String(shift.break_minutes),
+    grace_in_minutes: String(shift.grace_in_minutes),
+    grace_out_minutes: String(shift.grace_out_minutes),
+    half_day_threshold_minutes: String(shift.half_day_threshold_minutes),
+    full_day_threshold_minutes: String(shift.full_day_threshold_minutes),
+    is_night_shift: shift.is_night_shift,
+    weekly_off_days: [...shift.weekly_off_days],
+    alternate_off_weeks: { ...(shift.alternate_off_weeks ?? {}) },
+    calendar_days: { ...(shift.calendar_days ?? {}) },
+    active: shift.active,
+    allowance_per_day: shift.allowance_per_day ?? "",
+    allowance_name: shift.allowance_name ?? "",
+    min_headcount: shift.min_headcount ? String(shift.min_headcount) : "",
+    required_course_ids: shift.required_course_ids ?? [],
+    location_id: shift.location_id ?? ANY_SITE,
+    work_area: shift.work_area ?? "",
+  };
+}
+
+const MAX_CODE = 20;
+
+/** "GEN-2", or the next number nobody uses, kept to the code's length. */
+export function copyCode(code: string, taken: string[]): string {
+  const used = new Set(taken.map((other) => other.toUpperCase()));
+  for (let n = 2; ; n += 1) {
+    const suffix = `-${n}`;
+    const candidate = `${code.slice(0, MAX_CODE - suffix.length)}${suffix}`;
+    if (!used.has(candidate.toUpperCase())) return candidate;
+  }
+}
+
+/** The usual working weeks, one press each. */
+const WEEK_PRESETS: {
+  key: string;
+  label: string;
+  weekly: number[];
+  alternate: Record<string, number[]>;
+}[] = [
+  { key: "sat_sun", label: "Saturday and Sunday off (5 days)", weekly: [6, 7], alternate: {} },
+  { key: "sun", label: "Sunday off (6 days)", weekly: [7], alternate: {} },
+  { key: "sun_2_4", label: "Sunday, 2nd and 4th Saturday off", weekly: [7], alternate: { "6": [2, 4] } },
+  { key: "sun_1_3", label: "Sunday, 1st and 3rd Saturday off", weekly: [7], alternate: { "6": [1, 3] } },
+  { key: "none", label: "No fixed day: pick dates on the calendar", weekly: [], alternate: {} },
+];
+const CUSTOM_WEEK = "custom";
+
+/** Which of the usual weeks the form's pattern is, or "custom" for any other. */
+function presetOf(form: ShiftForm): string {
+  const pattern = (weekly: number[], alternate: Record<string, number[]>) =>
+    JSON.stringify([
+      [...weekly].sort(),
+      Object.entries(alternate)
+        .filter(([day, weeks]) => weeks.length > 0 && !weekly.includes(Number(day)))
+        .map(([day, weeks]) => [day, [...weeks].sort()])
+        .sort(),
+    ]);
+  const current = pattern(form.weekly_off_days, form.alternate_off_weeks);
+  return (
+    WEEK_PRESETS.find((preset) => pattern(preset.weekly, preset.alternate) === current)?.key ??
+    CUSTOM_WEEK
+  );
+}
 
 const NUMBER_FIELDS: { key: keyof ShiftForm; label: string }[] = [
   { key: "break_minutes", label: "Break (min)" },
@@ -345,10 +479,15 @@ function validate(form: ShiftForm, isCreate: boolean): Record<string, string> {
 
 function ShiftDialog({
   target,
+  copyOf,
+  takenCodes,
   onClose,
   onSaved,
 }: {
   target: Shift | "new" | null;
+  /** With `target` "new": start as a copy of this shift. */
+  copyOf: Shift | null;
+  takenCodes: string[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -364,32 +503,21 @@ function ShiftDialog({
     if (target === null) return;
     setSubmitted(false);
     setServerError(null);
-    if (target === "new") {
+    if (target !== "new") {
+      setForm(toForm(target));
+    } else if (copyOf) {
+      setForm({
+        ...toForm(copyOf),
+        code: copyCode(copyOf.code, takenCodes),
+        name: `${copyOf.name} (copy)`.slice(0, 100),
+        active: true,
+      });
+    } else {
       setForm(EMPTY_FORM);
-      return;
     }
-    setForm({
-      code: target.code,
-      name: target.name,
-      start_time: shortTime(target.start_time),
-      end_time: shortTime(target.end_time),
-      break_minutes: String(target.break_minutes),
-      grace_in_minutes: String(target.grace_in_minutes),
-      grace_out_minutes: String(target.grace_out_minutes),
-      half_day_threshold_minutes: String(target.half_day_threshold_minutes),
-      full_day_threshold_minutes: String(target.full_day_threshold_minutes),
-      is_night_shift: target.is_night_shift,
-      weekly_off_days: [...target.weekly_off_days],
-      alternate_off_weeks: { ...(target.alternate_off_weeks ?? {}) },
-      active: target.active,
-      allowance_per_day: target.allowance_per_day ?? "",
-      allowance_name: target.allowance_name ?? "",
-      min_headcount: target.min_headcount ? String(target.min_headcount) : "",
-      required_course_ids: target.required_course_ids ?? [],
-      location_id: target.location_id ?? ANY_SITE,
-      work_area: target.work_area ?? "",
-    });
-  }, [target]);
+    // Filled once, when it opens: the list reloading must not undo what is typed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [target, copyOf]);
 
   const errors = validate(form, isCreate);
   const shown = submitted ? errors : {};
@@ -416,6 +544,7 @@ function ShiftDialog({
           .filter(([day, weeks]) => weeks.length > 0 && !form.weekly_off_days.includes(Number(day)))
           .map(([day, weeks]) => [day, [...weeks].sort((a, b) => a - b)]),
       ),
+      calendar_days: form.calendar_days,
       allowance_per_day: form.allowance_per_day.trim() || null,
       allowance_name: form.allowance_name.trim() || null,
       min_headcount: form.min_headcount.trim() ? Number(form.min_headcount.trim()) : null,
@@ -447,8 +576,13 @@ function ShiftDialog({
     <Dialog open={target !== null} onOpenChange={(open) => !open && !isSaving && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{isCreate ? "New shift" : `Edit shift ${form.code}`}</DialogTitle>
+          <DialogTitle>
+            {isCreate ? (copyOf ? `Duplicate ${copyOf.name}` : "New shift") : `Edit shift ${form.code}`}
+          </DialogTitle>
           <DialogDescription>
+            {isCreate &&
+              copyOf &&
+              "A new shift with the same settings: change what differs. Nobody is moved to it. "}
             Thresholds are minutes worked: below the half-day threshold the day is absent, from it a
             half day, from the full-day threshold a full day. The break counts as working time: it
             is not taken off the hours worked.
@@ -461,7 +595,7 @@ function ShiftDialog({
               <Input
                 id="shift-code"
                 value={form.code}
-                maxLength={20}
+                maxLength={MAX_CODE}
                 disabled={!isCreate}
                 aria-invalid={Boolean(shown.code)}
                 onChange={(event) => set("code", event.target.value)}
@@ -624,6 +758,39 @@ function ShiftDialog({
             />
           </div>
 
+          <Field
+            id="shift-week"
+            label="Working week"
+            hint="Choose one, or set your own below. Dates that differ are picked on the calendar."
+          >
+            <Select
+              value={presetOf(form)}
+              onValueChange={(key) => {
+                const preset = WEEK_PRESETS.find((option) => option.key === key);
+                if (!preset) return;
+                setForm((current) => ({
+                  ...current,
+                  weekly_off_days: [...preset.weekly],
+                  alternate_off_weeks: { ...preset.alternate },
+                }));
+              }}
+            >
+              <SelectTrigger id="shift-week" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {WEEK_PRESETS.map((preset) => (
+                  <SelectItem key={preset.key} value={preset.key}>
+                    {preset.label}
+                  </SelectItem>
+                ))}
+                {presetOf(form) === CUSTOM_WEEK && (
+                  <SelectItem value={CUSTOM_WEEK}>Your own (set below)</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+          </Field>
+
           <FieldSet className="grid gap-2">
             <FieldLegend className="mb-1 text-sm font-medium">Weekly off days</FieldLegend>
             <div className="flex flex-wrap gap-3">
@@ -701,6 +868,34 @@ function ShiftDialog({
             </div>
             {shown.alternate_off_weeks && (
               <p className="text-xs text-destructive">{shown.alternate_off_weeks}</p>
+            )}
+          </FieldSet>
+
+          <FieldSet className="grid gap-2">
+            <FieldLegend className="mb-1 text-sm font-medium">Off-day calendar</FieldLegend>
+            <p className="text-xs text-muted-foreground">
+              Press a date to make it off, or to make an off day a working day. Press it again to go
+              back to the week above. For a team working 28 days a month, choose no fixed day and
+              press the dates that are off.
+            </p>
+            <OffDayCalendar
+              key={target === "new" ? `new-${copyOf?.id ?? ""}` : target?.id}
+              rule={form}
+              onChange={(days) => set("calendar_days", days)}
+            />
+            {!isCreate && (
+              <p className="text-xs text-muted-foreground">
+                Days already worked out change when you recompute them. Dates in a locked payroll
+                period cannot be changed here.
+              </p>
+            )}
+            {weeklyOffLabel(form) === "None" && (
+              <Alert variant="warning">
+                <AlertDescription>
+                  This shift has no off days. Anyone on it is marked absent on every day they do
+                  not work, Sundays included.
+                </AlertDescription>
+              </Alert>
             )}
           </FieldSet>
 

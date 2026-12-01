@@ -75,7 +75,7 @@ export const EXIT_TYPE_LABELS: Record<ExitType, string> = {
   resignation: "Resignation",
   termination: "Termination",
   retirement: "Retirement",
-  absconding: "Absconding",
+  absconding: "Abscond",
   death: "Death",
   end_of_contract: "End of contract",
 };

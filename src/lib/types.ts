@@ -116,7 +116,7 @@ export interface EmployeeSummary {
   dotted_line_manager_id?: string | null;
   photo_url: string | null;
   status: EmploymentStatus;
-  /** With status exited: how they left ("absconding" shows as Absconding). */
+  /** With status exited: how they left ("absconding" shows as Abscond). */
   exit_type?: string | null;
 }
 
@@ -251,8 +251,18 @@ export interface HolidayCopyResult {
   other_company: number;
 }
 
-/** A holiday calendar: the company's (project_id null) or a project's. */
-export interface HolidayCalendar {
+/** Which holidays a project's people get. All off: none. */
+export interface HolidayLayers {
+  /** The company's holidays with no state or office. */
+  national: boolean;
+  /** The company's holidays for the state or office each person works in. */
+  state: boolean;
+  /** The holidays added for this project. */
+  own: boolean;
+}
+
+/** A holiday calendar: the company's (project_id null) or a project's, with what is on today. */
+export interface HolidayCalendar extends HolidayLayers {
   project_id: string | null;
   code: string | null;
   name: string;
@@ -262,8 +272,12 @@ export interface HolidayCalendar {
   legal_entity_id: string | null;
   /** People on the project who have not left; null for the company calendar. */
   headcount: number | null;
-  /** Keeps its own calendar from this ISO date; null follows the company's. */
-  own_holidays_from: string | null;
+  /** When today's switches were set; null when they never were (all on). */
+  since: string | null;
+  /** Changes still to come, the earliest first. */
+  upcoming: (HolidayLayers & { effective_from: string })[];
+  /** People on it (everybody, for the company's) with no work location: no state holidays. */
+  without_location: number;
   /** Holidays on this calendar in the year, the company's included where they apply. */
   holiday_count: number;
   /** Of those, the ones added for this project only. */

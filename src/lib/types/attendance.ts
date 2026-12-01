@@ -156,10 +156,15 @@ export interface ShiftBrief {
   weekly_off_days: number[];
   /** Weekdays off only in some weeks: `{"6": [2, 4]}` is 2nd and 4th Saturday. */
   alternate_off_weeks?: AlternateOffWeeks;
+  /** Single dates off or working whatever the pattern says. */
+  calendar_days?: ShiftCalendarDays;
 }
 
 /** ISO weekday (as a string) to the weeks of the month (1-5) it is off in. */
 export type AlternateOffWeeks = Record<string, number[]>;
+
+/** ISO date to what HR decided for it on the shift's calendar, over its pattern. */
+export type ShiftCalendarDays = Record<string, "off" | "working">;
 
 export interface CalendarHoliday {
   holiday_date: string;
@@ -378,6 +383,8 @@ export interface ShiftInput {
   weekly_off_days: number[];
   /** Off only in some weeks of the month — alternate Saturdays. */
   alternate_off_weeks?: AlternateOffWeeks;
+  /** Single dates decided on the calendar. Left out of an update, they stay as they are. */
+  calendar_days?: ShiftCalendarDays;
   /** A per-day shift differential paid by payroll, in rupees. */
   allowance_per_day?: string | null;
   allowance_name?: string | null;
@@ -405,6 +412,24 @@ export interface Shift extends ShiftInput {
   active: boolean;
   /** Applies to anyone with no shift or roster assignment. */
   is_default: boolean;
+}
+
+/** What a project's people work from a date, until the next step. */
+export interface ProjectShiftStep {
+  effective_from: string;
+  /** Null: the company's work week. */
+  shift_id: string | null;
+}
+
+export interface ProjectShift {
+  project_id: string;
+  code: string;
+  name: string;
+  active: boolean;
+  /** People on it who have not left. */
+  headcount: number;
+  /** Past, current and scheduled, the latest start first. */
+  steps: ProjectShiftStep[];
 }
 
 export interface RosterDay {

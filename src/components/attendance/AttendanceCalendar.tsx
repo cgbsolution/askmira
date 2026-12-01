@@ -378,7 +378,7 @@ export function AttendanceCalendar({
         </CardTitle>
         <CardDescription>
           {data?.shift_today
-            ? `${data.shift_today.name} ${shortTime(data.shift_today.start_time)}–${shortTime(data.shift_today.end_time)}${data.shift_today_is_default ? " (company default)" : ""}. Each day is judged once it is over, from punches, shift, leave and holidays.`
+            ? `${data.shift_today.name} ${shortTime(data.shift_today.start_time)}–${shortTime(data.shift_today.end_time)}${data.shift_today_is_default ? " (your project's or company's)" : ""}. Each day is judged once it is over, from punches, shift, leave and holidays.`
             : "Each day is judged once it is over, from punches, shift, leave and holidays."}
         </CardDescription>
         <CardAction className="flex flex-wrap justify-end gap-2">

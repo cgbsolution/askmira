@@ -15,7 +15,10 @@ import Link from "next/link";
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
+import { OffDayPreview } from "@/components/attendance/OffDayCalendar";
+import { projectStepOn } from "@/components/attendance/ProjectShiftsCard";
 import { weeklyOffLabel } from "@/components/attendance/shared";
+import { layersText } from "@/components/time/ProjectHolidayCalendar";
 import { DatePicker } from "@/components/common/DatePicker";
 import { FormField } from "@/components/common/FormField";
 import { LinkedCandidateSearch } from "@/components/onboarding/joining/LinkedCandidateSearch";
@@ -49,8 +52,8 @@ import { Stepper } from "@/components/ui/stepper";
 import { useAuth } from "@/context/AuthContext";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { get, post } from "@/lib/api";
-import type { HolidayCalendar } from "@/lib/types";
-import type { Shift } from "@/lib/types/attendance";
+import type { Holiday, HolidayCalendar } from "@/lib/types";
+import type { ProjectShift, Shift } from "@/lib/types/attendance";
 import type { JoiningPrefill, JoiningRequest, LinkedCandidate } from "@/lib/types/joining";
 import type {
   JoinerCreated,
@@ -155,6 +158,7 @@ export function JoinerWizard({
   const hireLinked = Boolean(tenant?.linked_products?.interview);
   const year = new Date().getFullYear();
   const shifts = useApiQuery<Shift[]>("/attendance/shifts");
+  const projectShifts = useApiQuery<ProjectShift[]>("/attendance/project-shifts");
   const calendars = useApiQuery<HolidayCalendar[]>(`/leave/holiday-calendars?year=${year}`);
   const sentBack = useApiQuery<JoiningRequest[]>("/onboarding/joining-forms");
   const org = useOrgReference();
@@ -341,20 +345,46 @@ export function JoinerWizard({
 
   const waitingForms = (sentBack.data ?? []).filter((row) => row.state === "submitted");
   const activeShifts = (shifts.data ?? []).filter((shift) => shift.active);
-  const companyShift = activeShifts.find((shift) => shift.is_default) ?? null;
+  const companyDefault = org.entities.find(
+    (entity) => entity.id === values.legal_entity_id,
+  )?.default_shift_id;
+  const companyShift =
+    activeShifts.find((shift) => shift.id === companyDefault) ??
+    activeShifts.find((shift) => shift.is_default) ??
+    null;
+  const projectRow = (projectShifts.data ?? []).find((row) => row.project_id === values.project_id);
+  const projectShiftId = projectStepOn(projectRow, values.date_of_joining || todayISO())?.shift_id;
+  const projectShift = activeShifts.find((shift) => shift.id === projectShiftId) ?? null;
+  // What they work unless one is chosen for them: the project's, else the company's.
+  const inheritedShift = projectShift ?? companyShift;
   const chosenShift = activeShifts.find((shift) => shift.id === shiftId) ?? null;
   const projectCalendar =
     values.project_id === NONE
       ? null
       : ((calendars.data ?? []).find((calendar) => calendar.project_id === values.project_id) ?? null);
-  const companyCalendar = (calendars.data ?? []).find((calendar) => !calendar.project_id) ?? null;
-  const holidayLine = projectCalendar
-    ? projectCalendar.own_holidays_from
-      ? `${projectCalendar.name}'s own calendar from ${formatDay(projectCalendar.own_holidays_from, true)} · ${pluralCount(projectCalendar.holiday_count, "holiday")} in ${year}`
-      : `Company holidays${projectCalendar.own_count ? ` + ${pluralCount(projectCalendar.own_count, "project holiday")}` : ""} · ${pluralCount(projectCalendar.holiday_count, "holiday")} in ${year}`
-    : companyCalendar
-      ? `Company holidays · ${pluralCount(companyCalendar.holiday_count, "holiday")} in ${year}`
-      : "Company holidays";
+  // The holidays this person will get: their project's switches, their work
+  // location's state, their office and their company, together.
+  const joiningYear = Number((values.date_of_joining || todayISO()).slice(0, 4));
+  const listed = useApiQuery<Holiday[]>(
+    `/leave/holidays?year=${joiningYear}&${values.project_id === NONE ? "scope=company" : `project_id=${values.project_id}`}`,
+  );
+  const workState =
+    org.locations.find((location) => location.id === values.location_id)?.state_code ?? null;
+  const theirHolidays = new Set(
+    (listed.data ?? [])
+      .filter(
+        (holiday) =>
+          !holiday.is_optional &&
+          (!holiday.legal_entity_id || holiday.legal_entity_id === values.legal_entity_id) &&
+          (holiday.scope === "national" ||
+            (holiday.scope === "state"
+              ? holiday.state_code === workState
+              : holiday.location_id === values.location_id)),
+      )
+      .map((holiday) => holiday.holiday_date),
+  ).size;
+  const layers = projectCalendar ?? { national: true, state: true, own: false };
+  const holidayLine = `${layersText(layers)}${layers.state && workState ? ` (${workState})` : ""} · ${theirHolidays} in ${joiningYear}`;
 
   const submit = async () => {
     // The stepper can be clicked ahead, so every earlier step is checked again
@@ -751,8 +781,8 @@ export function JoinerWizard({
               hint={
                 chosenShift
                   ? `${chosenShift.name}, from their joining date.`
-                  : companyShift
-                    ? `The company's: ${companyShift.name} — ${weeklyOffLabel(companyShift)} off.`
+                  : inheritedShift
+                    ? `${projectShift ? `${projectRow?.name}'s` : "The company's"}: ${inheritedShift.name} — ${weeklyOffLabel(inheritedShift)} off.`
                     : "The company's work week."
               }
             >
@@ -761,7 +791,9 @@ export function JoinerWizard({
                   <SelectValue placeholder={shifts.isLoading ? "Loading work weeks…" : undefined} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>Company&apos;s work week</SelectItem>
+                  <SelectItem value={NONE}>
+                    {projectShift ? "Project's shift" : "Company's work week"}
+                  </SelectItem>
                   {activeShifts.map((shift) => (
                     <SelectItem key={shift.id} value={shift.id}>
                       {shift.name} — {weeklyOffLabel(shift)} off
@@ -769,17 +801,31 @@ export function JoinerWizard({
                   ))}
                 </SelectContent>
               </Select>
+              {(chosenShift ?? inheritedShift) && (
+                <OffDayPreview
+                  rule={(chosenShift ?? inheritedShift)!}
+                  startMonth={values.date_of_joining || undefined}
+                />
+              )}
             </FormField>
             <FormField
               htmlFor="joiner-holidays"
               label="Holiday calendar"
-              hint="Follows their project. Work location adds its state's holidays."
+              hint={
+                layers.state && !workState
+                  ? "Choose a work location to add its state's holidays."
+                  : "From their project, their work location's state and their company."
+              }
             >
               <div
                 id="joiner-holidays"
                 className="flex min-h-11 items-center rounded-lg border border-dashed bg-muted/40 px-3 text-sm"
               >
-                {calendars.isLoading ? "Loading…" : holidayLine}
+                {calendars.isLoading || listed.isLoading
+                  ? "Loading…"
+                  : listed.error
+                    ? "The holidays could not be loaded."
+                    : holidayLine}
               </div>
             </FormField>
             <FormField

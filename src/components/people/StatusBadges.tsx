@@ -14,7 +14,7 @@ export function EmploymentStatusBadge({
   exitType,
 }: {
   status: EmploymentStatus;
-  /** How a leaver left: "absconding" shows as Absconding. */
+  /** How a leaver left: "absconding" shows as Abscond. */
   exitType?: string | null;
 }) {
   const meta = statusMeta(status, exitType);

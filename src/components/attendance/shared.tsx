@@ -21,6 +21,7 @@ import type {
   AttendanceExceptionKind,
   AttendanceStatus,
   RegularisationStatus,
+  ShiftCalendarDays,
 } from "@/lib/types/attendance";
 import { parseISODate, toISODate } from "@/lib/utils";
 
@@ -120,8 +121,21 @@ function isoDay(date: Date): number {
   return date.getDay() === 0 ? 7 : date.getDay();
 }
 
-/** Whether a date is a weekly off on a shift — every-week offs and alternate ones. */
+/** Whether a date is off on a shift: its calendar first, then its pattern. The API's rule. */
 export function isWeeklyOff(
+  shift: {
+    weekly_off_days: number[];
+    alternate_off_weeks?: Record<string, number[]>;
+    calendar_days?: ShiftCalendarDays;
+  },
+  date: Date,
+): boolean {
+  const picked = shift.calendar_days?.[toISODate(date)];
+  return picked ? picked === "off" : isPatternOff(shift, date);
+}
+
+/** Whether a shift's repeating pattern makes a date off — every-week offs and alternate ones. */
+export function isPatternOff(
   shift: { weekly_off_days: number[]; alternate_off_weeks?: Record<string, number[]> },
   date: Date,
 ): boolean {
@@ -130,10 +144,15 @@ export function isWeeklyOff(
   return (shift.alternate_off_weeks?.[String(weekday)] ?? []).includes(weekOfMonth(date));
 }
 
-/** "Sun, 2nd & 4th Sat" — a shift's weekly offs in words. */
+/**
+ * "Sun, 2nd & 4th Sat" — a shift's weekly offs in words. Dates still to come
+ * that were picked on its calendar add "+ calendar dates"; a shift with
+ * nothing else reads "Calendar dates".
+ */
 export function weeklyOffLabel(shift: {
   weekly_off_days: number[];
   alternate_off_weeks?: Record<string, number[]>;
+  calendar_days?: ShiftCalendarDays;
 }): string {
   const parts = WEEKDAYS.filter((day) => shift.weekly_off_days.includes(day.iso)).map(
     (day) => day.label,
@@ -146,7 +165,10 @@ export function weeklyOffLabel(shift: {
       names.length > 1 ? `${names.slice(0, -1).join(", ")} & ${names[names.length - 1]}` : names[0];
     parts.push(`${joined} ${day.label}`);
   }
-  return parts.length === 0 ? "None" : parts.join(", ");
+  const today = toISODate(new Date());
+  const picks = Object.keys(shift.calendar_days ?? {}).some((day) => day >= today);
+  if (parts.length === 0) return picks ? "Calendar dates" : "None";
+  return picks ? `${parts.join(", ")} + calendar dates` : parts.join(", ");
 }
 
 // ── Formatting ──────────────────────────────────────────────────────────────

@@ -45,11 +45,13 @@ import type {
 } from "@/lib/types/attendance";
 import { formatDay, toISODate } from "@/lib/utils";
 
+import { OffDayPreview } from "./OffDayCalendar";
 import {
   EmployeePicker,
   employeeName,
   errorDetail,
   shortTime,
+  weeklyOffLabel,
 } from "./shared";
 import { Field } from "./ShiftsTab";
 import { DatePicker } from "@/components/common/DatePicker";
@@ -132,7 +134,7 @@ export function AssignmentsTab() {
   return (
     <Card tier="tier1" className="pb-0">
       <CardHeader>
-        <CardTitle>Assignments</CardTitle>
+        <CardTitle>One person&apos;s shift</CardTitle>
         <CardDescription>
           Which shift or roster a person works, and from when. A new assignment closes the previous
           open one on the day before it starts.
@@ -175,9 +177,9 @@ export function AssignmentsTab() {
             {...loadErrorProps(error, reload)}
             empty={{
               icon: CalendarClock,
-              title: `${employeeName(employee)} has no assignments`,
+              title: `${employeeName(employee)} has no shift of their own`,
               description:
-                "Without a shift or roster, their attendance cannot be computed against working hours. Assign one above.",
+                "They work their project's shift, or else their company's work week or the default shift. Assign one above to change it for them alone.",
             }}
           />
         )}
@@ -242,7 +244,7 @@ function AssignDialog({
           .filter((shift) => shift.active)
           .map((shift) => ({
             id: shift.id,
-            label: `${shift.code} · ${shift.name} (${shortTime(shift.start_time)}–${shortTime(shift.end_time)})`,
+            label: `${shift.code} · ${shift.name} (${shortTime(shift.start_time)}–${shortTime(shift.end_time)}, off ${weeklyOffLabel(shift)})`,
           }))
       : (rosters.data ?? [])
           .filter((roster) => roster.active)
@@ -250,6 +252,8 @@ function AssignDialog({
             id: roster.id,
             label: `${roster.name} (${roster.cycle_days}-day cycle)`,
           }));
+  const chosenShift =
+    kind === "shift" ? (shifts.data ?? []).find((shift) => shift.id === targetId) : undefined;
   const optionsLoading = kind === "shift" ? shifts.isLoading : rosters.isLoading;
   const optionsError = kind === "shift" ? shifts.error : rosters.error;
 
@@ -326,6 +330,7 @@ function AssignDialog({
                 ))}
               </SelectContent>
             </Select>
+            {chosenShift && <OffDayPreview rule={chosenShift} startMonth={from || undefined} />}
           </Field>
           {optionsError && (
             <Alert variant="destructive">

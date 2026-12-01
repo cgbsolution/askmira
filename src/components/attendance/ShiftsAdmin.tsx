@@ -8,6 +8,7 @@ import { AssignmentsTab } from "./AssignmentsTab";
 import { AttendanceRulesCard } from "./AttendanceRulesCard";
 import { ImportPunchesTab } from "./ImportPunchesTab";
 import { PeriodsTab } from "./PeriodsTab";
+import { ProjectShiftsCard } from "./ProjectShiftsCard";
 import { RostersTab } from "./RostersTab";
 import { ShiftsTab } from "./ShiftsTab";
 import { LocationPolicyCard } from "./LocationPolicyCard";
@@ -37,7 +38,10 @@ export function ShiftsAdmin() {
         <RostersTab />
       </TabsContent>
       <TabsContent value="assignments" className="mt-4">
-        <AssignmentsTab />
+        <div className="flex flex-col gap-6">
+          <ProjectShiftsCard />
+          <AssignmentsTab />
+        </div>
       </TabsContent>
       <TabsContent value="rules" className="mt-4">
         <AttendanceRulesCard />

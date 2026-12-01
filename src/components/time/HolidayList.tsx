@@ -15,13 +15,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { layersText } from "@/components/time/ProjectHolidayCalendar";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { ApiError, del, get, post } from "@/lib/api";
 import type { Holiday, HolidayCalendar, OptionalHolidays } from "@/lib/types";
-import { cn, formatDay, parseISODate, toISODate } from "@/lib/utils";
+import { cn, parseISODate, toISODate } from "@/lib/utils";
 
-/** "mine", "all", "company", "project:<id>", or a state code. */
+/** "mine", "all", "company" or "project:<id>". */
 type Filter = string;
+
+const ANY_STATE = "__any_state";
 
 /** Who a holiday is for, in words: National, the state, or the office. */
 export function holidayScopeLabel(holiday: Holiday): string {
@@ -64,9 +67,9 @@ export const PROJECT_FILTER = "project:";
 /**
  * The holiday calendar.
  *
- * By default your own: national holidays, your state's and your office's —
- * a Chennai employee has no use for Karnataka's list. HR can look at a state
- * or at everything. Optional holidays are opted in to here, within the
+ * By default your own: national holidays, your state's, your office's and
+ * your project's — a Chennai employee has no use for Karnataka's list. HR can
+ * look at a project, a state, a project in one state, or everything. Optional holidays are opted in to here, within the
  * yearly quota; a chosen one then counts as a holiday for you everywhere.
  */
 export function HolidayList({
@@ -81,6 +84,8 @@ export function HolidayList({
   const thisYear = new Date().getFullYear();
   const [year, setYear] = useState(thisYear);
   const [filter, setFilter] = useState<Filter>(hasEmployee ? "mine" : "all");
+  /** One state's holidays (with the national ones), on whichever calendar is shown. */
+  const [stateFilter, setStateFilter] = useState(ANY_STATE);
   const [rows, setRows] = useState<Holiday[]>([]);
   const [allRows, setAllRows] = useState<Holiday[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -106,7 +111,7 @@ export function HolidayList({
     if (filter === "all") params.set("scope", "all");
     else if (filter === "company") params.set("scope", "company");
     else if (filter.startsWith(PROJECT_FILTER)) params.set("project_id", filter.slice(PROJECT_FILTER.length));
-    else if (filter !== "mine") params.set("state_code", filter);
+    if (filter !== "mine" && stateFilter !== ANY_STATE) params.set("state_code", stateFilter);
     Promise.all([
       get<Holiday[]>(`/leave/holidays?${params}`),
       isHr ? get<Holiday[]>(`/leave/holidays?year=${year}&scope=all`) : Promise.resolve([]),
@@ -125,7 +130,7 @@ export function HolidayList({
     return () => {
       cancelled = true;
     };
-  }, [year, filter, isHr, version, reloadKey]);
+  }, [year, filter, stateFilter, isHr, version, reloadKey]);
 
   const states = useMemo(
     () => Array.from(new Set(allRows.map((row) => row.state_code).filter(Boolean))).sort() as string[],
@@ -230,9 +235,7 @@ export function HolidayList({
         filter === "mine"
           ? "Your holidays: national ones, your state's and office's, and your project's."
           : viewedProject
-            ? viewedProject.own_holidays_from
-              ? `What people on ${viewedProject.name} get: its own calendar from ${formatDay(viewedProject.own_holidays_from, true)}.`
-              : `What people on ${viewedProject.name} get: the company's holidays and any of its own.`
+            ? `What people on ${viewedProject.name}${stateFilter === ANY_STATE ? "" : ` in ${stateFilter}`} get. Now: ${layersText(viewedProject).toLowerCase()}.`
             : filter === "company"
               ? "The company calendar, without any project's own holidays."
               : "National holidays apply everywhere; state, office and project holidays only there."
@@ -264,16 +267,26 @@ export function HolidayList({
               </SelectTrigger>
               <SelectContent>
                 {hasEmployee && <SelectItem value="mine">My holidays</SelectItem>}
-                <SelectItem value="all">Every location</SelectItem>
+                <SelectItem value="all">Every calendar</SelectItem>
                 {projectCalendars.length > 0 && <SelectItem value="company">Company calendar</SelectItem>}
                 {projectCalendars.map((calendar) => (
                   <SelectItem key={calendar.project_id} value={`${PROJECT_FILTER}${calendar.project_id}`}>
                     {calendar.name} calendar
                   </SelectItem>
                 ))}
+              </SelectContent>
+            </Select>
+          )}
+          {isHr && filter !== "mine" && states.length > 0 && (
+            <Select value={stateFilter} onValueChange={setStateFilter}>
+              <SelectTrigger className="h-9 w-40" aria-label="State">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY_STATE}>Every state</SelectItem>
                 {states.map((state) => (
                   <SelectItem key={state} value={state}>
-                    {state} and national
+                    {state}
                   </SelectItem>
                 ))}
               </SelectContent>

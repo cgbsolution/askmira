@@ -12,7 +12,7 @@ import {
   Save,
   Trash2,
 } from "lucide-react";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -24,6 +24,8 @@ import {
   ALL_CALENDARS,
   COMPANY_CALENDAR,
   CopyHolidaysDialog,
+  layersText,
+  NoLocationNotice,
   ProjectCalendarCard,
 } from "@/components/time/ProjectHolidayCalendar";
 import { useAuth } from "@/context/AuthContext";
@@ -109,6 +111,7 @@ const FREQUENCY_LABEL: Record<AccrualFrequency, string> = {
 };
 
 const EVERYWHERE = "__everywhere__";
+const ANY_STATE = "__any_state";
 const EVERYONE = "__everyone__";
 
 const GENDER_LABEL: Record<"female" | "male", string> = { female: "Women", male: "Men" };
@@ -138,6 +141,8 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
   const [calendars, setCalendars] = useState<HolidayCalendar[]>([]);
   /** Every calendar, the company's, or a project id. */
   const [calendarFilter, setCalendarFilter] = useState(ALL_CALENDARS);
+  /** One state's holidays (with the national ones), on whichever calendar is shown. */
+  const [stateFilter, setStateFilter] = useState(ANY_STATE);
   const [copyingTo, setCopyingTo] = useState<HolidayCalendar | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [editingType, setEditingType] = useState<LeaveType | "new" | null>(null);
@@ -148,7 +153,12 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
   const [closingYear, setClosingYear] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
 
+  // Filters and saves can start a load before the last one is back: only the
+  // newest is shown, so an older answer never replaces a newer one.
+  const latestLoad = useRef(0);
+
   const load = useCallback(async () => {
+    const thisLoad = ++latestLoad.current;
     setIsLoading(true);
     const which =
       calendarFilter === ALL_CALENDARS
@@ -156,17 +166,19 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
         : calendarFilter === COMPANY_CALENDAR
           ? "scope=company"
           : `project_id=${calendarFilter}`;
+    const where = stateFilter === ANY_STATE ? "" : `&state_code=${stateFilter}`;
     try {
       const [typeRows, policyRows, locationRows, holidayRows, settingsRow, entityRows, calendarRows] =
         await Promise.all([
           get<LeaveType[]>("/leave/types?include_inactive=true"),
           get<LeavePolicy[]>("/leave/policies"),
           get<LocationOption[]>("/org/locations"),
-          get<Holiday[]>(`/leave/holidays?year=${holidayYear}&${which}`),
+          get<Holiday[]>(`/leave/holidays?year=${holidayYear}&${which}${where}`),
           get<LeaveSettings>("/leave/settings"),
           get<EntityOption[]>("/org/legal-entities"),
           get<HolidayCalendar[]>(`/leave/holiday-calendars?year=${holidayYear}`),
         ]);
+      if (thisLoad !== latestLoad.current) return;
       setTypes(typeRows);
       setPolicies(policyRows);
       setLocations(locationRows);
@@ -175,11 +187,12 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
       setSettings(settingsRow);
       setCalendars(calendarRows);
     } catch (error) {
+      if (thisLoad !== latestLoad.current) return;
       toast.error(errorText(error, "Could not load leave setup."));
     } finally {
-      setIsLoading(false);
+      if (thisLoad === latestLoad.current) setIsLoading(false);
     }
-  }, [holidayYear, calendarFilter]);
+  }, [holidayYear, calendarFilter, stateFilter]);
 
   useEffect(() => {
     void load();
@@ -200,6 +213,12 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
   );
   const viewedProject =
     projectCalendars.find((calendar) => calendar.project_id === calendarFilter) ?? null;
+  const companyCalendar = calendars.find((calendar) => !calendar.project_id) ?? null;
+  const officeStates = useMemo(
+    () => Array.from(new Set(locations.map((location) => location.state_code))).sort(),
+    [locations],
+  );
+  const inState = stateFilter === ANY_STATE ? "" : ` in ${stateFilter}`;
 
   // A project not listed for the year picked (closed, nobody on it): back to every calendar.
   useEffect(() => {
@@ -543,8 +562,19 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
         </CardContent>
       </Card>
 
-      {viewedProject && (
-        <ProjectCalendarCard calendar={viewedProject} year={holidayYear} onChanged={changed} />
+      {viewedProject ? (
+        <ProjectCalendarCard
+          calendar={viewedProject}
+          year={holidayYear}
+          onChanged={(saved) => {
+            setCalendars((rows) =>
+              rows.map((row) => (row.project_id === saved.project_id ? saved : row)),
+            );
+            changed();
+          }}
+        />
+      ) : (
+        <NoLocationNotice count={companyCalendar?.without_location ?? 0} />
       )}
 
       <DataTable
@@ -552,13 +582,9 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
         title={viewedProject ? `Holidays · ${viewedProject.name}` : "Holidays"}
         description={
           viewedProject
-            ? `What the people on ${viewedProject.name} get${
-                viewedProject.own_holidays_from
-                  ? `: its own holidays, and the company's before ${formatDay(viewedProject.own_holidays_from, true)}.`
-                  : ": the company's holidays and its own."
-              } Company holidays are changed on the company calendar.`
+            ? `What the people on ${viewedProject.name}${inState} get. Now: ${layersText(viewedProject).toLowerCase()}. Company holidays are changed on the company calendar.`
             : calendarFilter === COMPANY_CALENDAR
-              ? "The company calendar: everyone gets these, except people on a project that keeps its own calendar. Past ones stay as they are: attendance and payroll may already reflect them."
+              ? "The company calendar: everyone gets the national ones and their state's, unless their project has switched them off. Past ones stay as they are: attendance and payroll may already reflect them."
               : projectCalendars.length > 0
                 ? "The company calendar and each project's. National, state, single-office, one-company or one-project holidays, paid or unpaid. Past ones stay as they are: attendance and payroll may already reflect them."
                 : "National, state, single-office or one-company holidays, paid or unpaid. Past ones stay as they are: attendance and payroll may already reflect them."
@@ -594,8 +620,22 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
                   {projectCalendars.map((calendar) => (
                     <SelectItem key={calendar.project_id} value={calendar.project_id!}>
                       {calendar.name}
-                      {calendar.own_holidays_from ? " · own calendar" : ""}
                       {!calendar.active ? " (closed)" : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            {officeStates.length > 0 && (
+              <Select value={stateFilter} onValueChange={setStateFilter}>
+                <SelectTrigger className="h-9 w-40" aria-label="State">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ANY_STATE}>Every state</SelectItem>
+                  {officeStates.map((state) => (
+                    <SelectItem key={state} value={state}>
+                      {state}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -618,10 +658,10 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
         empty={{
           icon: CalendarPlus,
           title: viewedProject
-            ? `No holidays on ${viewedProject.name}'s calendar for ${holidayYear}`
-            : `No holidays for ${holidayYear} yet`,
+            ? `No holidays for ${viewedProject.name}${inState} in ${holidayYear}`
+            : `No holidays${inState} for ${holidayYear} yet`,
           description: viewedProject
-            ? "Add the client's holidays, or copy them from another calendar."
+            ? "Switch its holidays on above, add the client's, or copy them from another calendar."
             : "Add them from the state gazette notification.",
         }}
       />
