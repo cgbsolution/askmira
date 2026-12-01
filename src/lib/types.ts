@@ -338,7 +338,7 @@ export interface LeaveRequest {
   created_at: string;
   can_decide: boolean;
   can_cancel: boolean;
-  /** In the approvals inbox only, for a paid type with a balance to draw on. */
+  /** In the approvals inbox only. None for Holiday and Week off, which use no balance. */
   balance?: RequestBalance | null;
 }
 

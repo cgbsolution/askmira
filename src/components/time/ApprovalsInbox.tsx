@@ -96,9 +96,11 @@ type Declining =
  * Everything waiting on the signed-in person here: leave requests and comp-off
  * claims.
  *
- * The server decides what belongs here: steps naming this person, or every
- * pending item for HR, never their own. Declining asks for a reason, which
- * the server also insists on — a "no" without a why is a conversation deferred.
+ * The server decides what belongs here: what waits on this person or somebody
+ * they stand in for. Being HR is not enough: HR gets only what no manager can
+ * take, and nobody gets their own. Each card names its approver, so it is plain
+ * why it is here. Declining asks for a reason, which the server also insists
+ * on — a "no" without a why is a conversation deferred.
  */
 export function ApprovalsInbox({
   version,
@@ -225,7 +227,10 @@ export function ApprovalsInbox({
                     <p className="text-sm text-muted-foreground">“{row.reason}”</p>
                   )}
                   <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <span>Requested {formatDate(row.created_at)}</span>
+                    <span>
+                      Requested {formatDate(row.created_at)}
+                      {step && step.role !== "hr" && ` · Approver: ${step.approver_name}`}
+                    </span>
                     {row.has_document && <LeaveDocumentButton requestId={row.id} />}
                   </div>
                 </div>
@@ -285,6 +290,7 @@ export function ApprovalsInbox({
                   <p className="text-sm text-muted-foreground">“{claim.reason}”</p>
                   <p className="text-xs text-muted-foreground">
                     Claimed {formatDate(claim.created_at)}
+                    {claim.approver_name !== "HR team" && ` · Approver: ${claim.approver_name}`}
                   </p>
                 </div>
               </div>

@@ -224,7 +224,8 @@ export const ME_GUIDES: Record<string, PageGuide> = {
         title: "Approve or decline your team's leave",
         roles: [...MANAGERS],
         steps: [
-          "Open the Approvals tab: each request shows the person's balance and what approving leaves.",
+          "Open the Approvals tab. Leave and comp-off claims go to the person's manager (or the approver your approval rules name), or to whoever that person handed their approvals to. HR sees one only when no manager can decide it: there is none, or they have left or cannot sign in.",
+          "Each leave request shows the person's balance and what approving leaves. Holiday and Week off use no balance, so none is shown.",
           "Press Approve, or Decline with a reason the person will see. A request the balance no longer covers cannot be approved.",
         ],
       },
