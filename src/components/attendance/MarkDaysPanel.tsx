@@ -38,6 +38,7 @@ const CHOICES: { status: AttendanceStatus; label: string; icon: React.ElementTyp
 export function MarkDaysPanel({
   employeeId,
   picked,
+  waiting,
   isLocked,
   onClear,
   onMarked,
@@ -45,6 +46,8 @@ export function MarkDaysPanel({
   employeeId?: string;
   /** The picked days, YYYY-MM-DD. */
   picked: string[];
+  /** The picked days with a request waiting on the signed-in person; marking one closes it. */
+  waiting: string[];
   isLocked: boolean;
   onClear: () => void;
   onMarked: () => void;
@@ -53,6 +56,7 @@ export function MarkDaysPanel({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const days = [...picked].sort();
+  const waitingDays = [...waiting].sort().map((iso) => formatDay(iso));
 
   useEffect(() => {
     if (choice) setReason(`Marked ${choice.label.toLowerCase()} manually by HR`);
@@ -140,7 +144,8 @@ export function MarkDaysPanel({
           })}
         </div>
         <p className="mt-2 text-xs text-muted-foreground">
-          Applied at once, and each day shows as marked manually.
+          Applied at once, and each day shows as marked manually. If a correction is waiting for a
+          day, your mark replaces it and the employee is told.
         </p>
       </div>
       <Button variant="ghost" size="sm" className="justify-start" onClick={onClear} disabled={days.length === 0}>
@@ -158,6 +163,15 @@ export function MarkDaysPanel({
               marked manually, with this reason.
             </DialogDescription>
           </DialogHeader>
+          {waitingDays.length > 0 && (
+            <Alert variant="warning">
+              <AlertDescription>
+                {waitingDays.length === 1
+                  ? `A request is waiting for ${waitingDays[0]}. Marking that day closes it, and the employee is told.`
+                  : `Requests are waiting for ${waitingDays.join(", ")}. Marking those days closes them, and the employee is told.`}
+              </AlertDescription>
+            </Alert>
+          )}
           <FormField
             htmlFor="mark-days-reason"
             label="Reason"

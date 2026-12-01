@@ -51,16 +51,19 @@ const PAGE_SIZE = 20;
  * Leave requests: your own, or — for managers and HR — everybody you can see.
  *
  * Which rows come back is the server's decision (self, reporting line, or
- * everybody for HR); the scope switch only narrows it to your own.
+ * everybody's decided ones for HR); the scope switch only narrows it to your own.
  */
 export function RequestsTable({
   employeeId,
   canSeeOthers,
+  isHr,
   version,
   onChanged,
 }: {
   employeeId: string | null;
   canSeeOthers: boolean;
+  /** Admin or sub-admin: requests waiting on a manager are not listed for them. */
+  isHr: boolean;
   version: number;
   onChanged: () => void;
 }) {
@@ -155,6 +158,11 @@ export function RequestsTable({
         <span className="ml-auto text-sm text-muted-foreground">
           {isLoading ? "Loading…" : `${total} ${total === 1 ? "request" : "requests"}`}
         </span>
+        {isHr && scope === "all" && (
+          <p className="w-full text-xs text-muted-foreground">
+            Requests waiting on a manager are not listed. They show here once they are decided.
+          </p>
+        )}
       </div>
 
       <CardContent className="p-0">

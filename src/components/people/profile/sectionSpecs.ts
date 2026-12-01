@@ -185,15 +185,7 @@ export const STATUTORY_FIELDS: FieldSpec[] = [
     patternMessage: "Twelve digits, not starting with 0 or 1.",
   },
   { key: "pf_number", label: "PF member id", optional: true, maxLength: 32 },
-  {
-    key: "esi_number",
-    digits: true,
-    label: "ESI number",
-    optional: true,
-    maxLength: 10,
-    pattern: /^[0-9]{10}$/,
-    patternMessage: "Ten digits.",
-  },
+  // The ESIC number is not here: HR fills it in on the ESIC & insurance tab.
 ];
 
 export const BANK_FIELDS: FieldSpec[] = [

@@ -121,6 +121,7 @@ export function MyAttendance() {
           setTarget({ kind, date, day, isLocked, today: serverToday, status })
         }
         canMark={appliesDirectly}
+        onMarked={reloadRequests}
       />
       <MyShiftSwaps />
       <KioskPinCard />

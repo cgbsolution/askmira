@@ -313,7 +313,6 @@ export function SectionEditDialog({
               : `Only the last four are on file (${profile.statutory.aadhaar.slice(-4)}).`
             : "Not on file.",
           pf_number: profile.statutory.pf_number ? `On file: ${profile.statutory.pf_number}` : "Not on file.",
-          esi_number: profile.statutory.esi_number ? `On file: ${profile.statutory.esi_number}` : "Not on file.",
         }
       : {};
 

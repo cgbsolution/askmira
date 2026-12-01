@@ -1,17 +1,15 @@
 "use client";
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { AlertTriangle, Check, ClipboardCheck, Inbox, Loader2, Lock, X } from "lucide-react";
+import { Check, ClipboardCheck, Inbox, Loader2, Lock, X } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { DataTable } from "@/components/common/data-table/DataTable";
 import { PersonCell } from "@/components/common/PersonCell";
-import { EmptyState } from "@/components/common/EmptyState";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -28,10 +26,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { chainSummary } from "@/components/common/ApprovalChain";
+import { currentStep } from "@/components/common/ApprovalChain";
 import { useAuth } from "@/context/AuthContext";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { MANAGERS, roleAllows } from "@/lib/access";
@@ -46,6 +43,7 @@ import type {
 import { formatDate, formatDateRange, formatDay } from "@/lib/utils";
 
 import { KIND_LABELS } from "./AttendanceRequestDialog";
+import { BulkDecisionDialog } from "./BulkDecisionDialog";
 import { CoverageTab } from "./CoverageTab";
 import {
   currentMonthBounds,
@@ -53,7 +51,6 @@ import {
   EXCEPTION_LABELS,
   ExceptionKindBadge,
   formatClock,
-  LoadError,
   STATUS_LABELS,
   StatusBadge,
 } from "./shared";
@@ -119,10 +116,115 @@ export function AttendanceReview({ initialTab }: { initialTab?: string }) {
 
 // ── Regularisation queue ────────────────────────────────────────────────────
 
+/** What was ticked when Approve or Reject was pressed, and how to untick it. */
+type BulkDecision = { items: RegularisationQueueItem[]; approve: boolean; clear: () => void };
+
+function askedTimes(item: RegularisationQueueItem): string | null {
+  if (!item.requested_first_in && !item.requested_last_out) return null;
+  return `in ${formatClock(item.requested_first_in)} · out ${formatClock(item.requested_last_out)}`;
+}
+
+function changeText(item: RegularisationQueueItem): string {
+  const now = item.current_status ? STATUS_LABELS[item.current_status] : "Not computed";
+  return `${now} → ${STATUS_LABELS[item.requested_status]}`;
+}
+
+const REQUEST_COLUMNS: ColumnDef<RegularisationQueueItem>[] = [
+  {
+    accessorKey: "employee_name",
+    header: "Employee",
+    meta: { text: (row) => `${row.employee_name} ${row.employee_code}` },
+    cell: ({ row }) => (
+      <PersonCell size="sm" name={row.original.employee_name} subtitle={row.original.employee_code} />
+    ),
+  },
+  {
+    accessorKey: "attendance_date",
+    header: "Date",
+    meta: { text: (row) => formatDay(row.attendance_date, true) },
+    cell: ({ row }) => (
+      <div className="space-y-1">
+        <p>{formatDay(row.original.attendance_date, true)}</p>
+        <p className="text-xs text-muted-foreground">Raised {formatDate(row.original.created_at)}</p>
+        {row.original.period_locked && (
+          <Badge
+            variant="warning"
+            title="This date is in a period locked for payroll. Approval will be refused until HR unlocks it; rejecting is still possible."
+          >
+            <Lock /> Period locked
+          </Badge>
+        )}
+      </div>
+    ),
+  },
+  {
+    id: "request",
+    header: "Request",
+    accessorFn: (row) => `${KIND_LABELS[row.kind]}: ${changeText(row)}`,
+    meta: {
+      text: (row) =>
+        [`${KIND_LABELS[row.kind]}: ${changeText(row)}`, askedTimes(row)].filter(Boolean).join(", "),
+      filter: true,
+      filterBy: (row) => KIND_LABELS[row.kind],
+    },
+    cell: ({ row: { original: item } }) => (
+      <div className="space-y-1.5">
+        <Badge variant="outline">{KIND_LABELS[item.kind]}</Badge>
+        <div className="flex items-center gap-1.5">
+          <StatusBadge status={item.current_status} />
+          <span className="text-muted-foreground">→</span>
+          <StatusBadge status={item.requested_status} />
+        </div>
+        {askedTimes(item) && (
+          <p className="text-xs text-muted-foreground tabular-nums">{askedTimes(item)}</p>
+        )}
+      </div>
+    ),
+  },
+  {
+    accessorKey: "reason",
+    header: "Reason",
+    meta: {
+      cellClassName: "min-w-48 max-w-72 break-words whitespace-normal",
+      text: (row) =>
+        row.current_note ? `${row.reason} (System note: ${row.current_note})` : row.reason,
+    },
+    cell: ({ row: { original: item } }) => (
+      <div className="space-y-1">
+        <p>“{item.reason}”</p>
+        {item.current_note && (
+          <p className="text-xs text-muted-foreground">System note: {item.current_note}</p>
+        )}
+      </div>
+    ),
+  },
+  {
+    id: "waiting_on",
+    header: "Waiting on",
+    accessorFn: (row) => currentStep(row.approval_chain)?.step.approver_name ?? "",
+    meta: { filter: true },
+    cell: ({ row }) => {
+      const current = currentStep(row.original.approval_chain);
+      if (!current) return <span className="text-muted-foreground">—</span>;
+      return (
+        <div>
+          <p>{current.step.approver_name}</p>
+          {current.total > 1 && (
+            <p className="text-xs text-muted-foreground">
+              Step {current.number} of {current.total}
+            </p>
+          )}
+        </div>
+      );
+    },
+  },
+];
+
 function RegularisationQueue({ onCount }: { onCount: (count: number) => void }) {
-  const { data, error, isLoading, reload } = useApiQuery<RegularisationQueueItem[]>(
+  const { data, error, isLoading, reload, setData } = useApiQuery<RegularisationQueueItem[]>(
     "/attendance/regularisations/pending",
   );
+  const [bulk, setBulk] = useState<BulkDecision | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejecting, setRejecting] = useState<RegularisationQueueItem | null>(null);
   const [note, setNote] = useState("");
@@ -147,10 +249,14 @@ function RegularisationQueue({ onCount }: { onCount: (count: number) => void }) 
     setBusyId(item.id);
     setRejectError(null);
     try {
-      await patch<Regularisation>(`/attendance/regularisation/${item.id}`, {
+      const decided = await patch<Regularisation>(`/attendance/regularisation/${item.id}`, {
         approve,
         note: decisionNote,
       });
+      // Gone at once, so its buttons cannot be pressed again while the list reloads.
+      if (decided.status !== "pending") {
+        setData((current) => current?.filter((other) => other.id !== item.id) ?? null);
+      }
       toast.success(
         `${approve ? "Approved" : "Rejected"} ${item.employee_name}'s ${KIND_LABELS[item.kind].toLowerCase()} for ${formatDay(item.attendance_date, true)}`,
       );
@@ -165,107 +271,108 @@ function RegularisationQueue({ onCount }: { onCount: (count: number) => void }) 
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-28 w-full" />
-        <Skeleton className="h-28 w-full" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <Card tier="tier1">
-        <LoadError error={error} onRetry={reload} />
-      </Card>
-    );
-  }
-
-  if (rows.length === 0) {
-    return (
-      <Card tier="tier1">
-        <EmptyState
-          icon={Inbox}
-          title="You're all caught up"
-          description="Regularisations raised by people you can decide for appear here. Your own requests go to your approver, not to this queue."
-        />
-      </Card>
-    );
-  }
-
   const noteOk = note.trim().length > 0;
 
+  const columns: ColumnDef<RegularisationQueueItem>[] = [
+    ...REQUEST_COLUMNS,
+    {
+      id: "decide",
+      header: "Decision",
+      enableSorting: false,
+      enableHiding: false,
+      // Always in reach on a desktop, however narrow; on a phone it would cover the list.
+      meta: {
+        text: false,
+        headClassName: "text-right lg:sticky lg:right-0 lg:bg-muted",
+        cellClassName:
+          "text-right lg:sticky lg:right-0 lg:bg-card lg:[[data-state=selected]>&]:bg-blush-50 lg:dark:[[data-state=selected]>&]:bg-blush-950",
+      },
+      cell: ({ row: { original: item } }) => (
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busyId !== null}
+            onClick={() => {
+              setNote("");
+              setNoteTouched(false);
+              setRejectError(null);
+              setRejecting(item);
+            }}
+          >
+            <X /> Reject
+          </Button>
+          <Button size="sm" disabled={busyId !== null} onClick={() => void decide(item, true, null)}>
+            {busyId === item.id ? <Loader2 className="animate-spin" /> : <Check />}
+            Approve
+          </Button>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-3">
-      {rows.map((row) => {
-        const busy = busyId === row.id;
-        return (
-          <Card key={row.id} tier="tier1" className="gap-0 py-4">
-            <CardContent className="flex flex-col gap-4 px-4 md:flex-row md:items-center">
-              <div className="flex min-w-0 flex-1 items-start gap-3">
-                <div className="min-w-0 space-y-1.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <PersonCell name={row.employee_name} subtitle={row.employee_code} />
-                    {chainSummary(row.approval_chain) && (
-                      <p className="mt-1 text-xs text-muted-foreground">{chainSummary(row.approval_chain)}</p>
-                    )}
-                    <Badge variant="outline">{KIND_LABELS[row.kind]}</Badge>
-                    {row.period_locked && (
-                      <Badge variant="warning">
-                        <Lock /> Period locked
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-sm text-foreground">{formatDay(row.attendance_date, true)}</p>
-                  <div className="flex flex-wrap items-center gap-1.5 text-sm">
-                    <StatusBadge status={row.current_status} />
-                    <span className="text-muted-foreground">→</span>
-                    <StatusBadge status={row.requested_status} />
-                    {(row.requested_first_in || row.requested_last_out) && (
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        in {formatClock(row.requested_first_in)} · out{" "}
-                        {formatClock(row.requested_last_out)}
-                      </span>
-                    )}
-                  </div>
-                  {row.current_note && (
-                    <p className="text-xs text-muted-foreground">System note: {row.current_note}</p>
-                  )}
-                  <p className="text-sm text-muted-foreground">“{row.reason}”</p>
-                  {row.period_locked && (
-                    <p className="flex items-start gap-1.5 text-xs text-marigold-900 dark:text-marigold-100">
-                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
-                      This date is in a period locked for payroll. Approval will be refused until
-                      HR unlocks it; rejecting is still possible.
-                    </p>
-                  )}
-                  <p className="text-xs text-muted-foreground">Raised {formatDate(row.created_at)}</p>
-                </div>
-              </div>
-              <div className="flex shrink-0 gap-2 md:flex-col lg:flex-row">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={busy}
-                  onClick={() => {
-                    setNote("");
-                    setNoteTouched(false);
-                    setRejectError(null);
-                    setRejecting(row);
-                  }}
-                >
-                  <X /> Reject
-                </Button>
-                <Button size="sm" disabled={busy} onClick={() => void decide(row, true, null)}>
-                  {busy ? <Loader2 className="animate-spin" /> : <Check />}
-                  Approve
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        );
-      })}
+    <>
+      <DataTable
+        title="Requests"
+        description="Tick the requests to decide, or select them all, then approve or reject them together."
+        tier="tier1"
+        columns={columns}
+        data={rows}
+        noun="requests"
+        exportName="attendance-requests"
+        searchPlaceholder="Search name, code or reason"
+        pageSize={20}
+        isLoading={isLoading}
+        {...loadErrorProps(error, reload)}
+        empty={{
+          icon: Inbox,
+          title: "You're all caught up",
+          description:
+            "Regularisations raised by people you can decide for appear here. Your own requests go to your approver, not to this queue.",
+        }}
+        keepBulkBar
+        bulkActions={(selected, clear) => {
+          const which =
+            selected.length === 0
+              ? ""
+              : selected.length === rows.length && rows.length > 1
+                ? ` all ${selected.length}`
+                : ` ${selected.length}`;
+          return (
+            <>
+              <Button
+                size="sm"
+                disabled={selected.length === 0 || busyId !== null}
+                onClick={() => setBulk({ items: selected, approve: true, clear })}
+              >
+                <Check /> Approve{which}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={selected.length === 0 || busyId !== null}
+                onClick={() => setBulk({ items: selected, approve: false, clear })}
+              >
+                <X /> Reject{which}
+              </Button>
+            </>
+          );
+        }}
+      />
+
+      {bulk && (
+        <BulkDecisionDialog
+          items={bulk.items}
+          approve={bulk.approve}
+          onClose={() => setBulk(null)}
+          onDecided={(finished) => {
+            // Stopped part-way: what is still waiting stays ticked, to try again.
+            if (finished) bulk.clear();
+            reload();
+          }}
+        />
+      )}
 
       <Dialog
         open={rejecting !== null}
@@ -318,7 +425,7 @@ function RegularisationQueue({ onCount }: { onCount: (count: number) => void }) 
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </>
   );
 }
 
@@ -380,12 +487,20 @@ const EXCEPTION_COLUMNS: ColumnDef<AttendanceException>[] = [
   {
     id: "regularisation",
     header: "Regularisation",
-    accessorFn: (row) => (row.has_pending_regularisation ? "Pending" : "None raised"),
+    // Null: not shown. A request waiting on somebody's manager is not HR's to see.
+    accessorFn: (row) =>
+      row.has_pending_regularisation === null
+        ? "—"
+        : row.has_pending_regularisation
+          ? "Pending"
+          : "None raised",
     cell: ({ row }) =>
       row.original.has_pending_regularisation ? (
         <Badge variant="warning">Pending</Badge>
       ) : (
-        <span className="text-xs text-muted-foreground">None raised</span>
+        <span className="text-xs text-muted-foreground">
+          {row.original.has_pending_regularisation === null ? "—" : "None raised"}
+        </span>
       ),
   },
 ];

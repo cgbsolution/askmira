@@ -219,15 +219,19 @@ export function AttendanceCalendar({
   regularisations = [],
   onRequest,
   canMark = false,
+  onMarked,
 }: {
   employeeId?: string;
   title?: string;
   version?: number;
+  /** The signed-in person's own requests. HR looking at somebody else's calendar: loaded here. */
   regularisations?: Regularisation[];
   /** Absent for a read-only view. */
   onRequest?: OnRequest;
   /** Admin/HR: show "Mark this day as Full day / Half day / Absent", applied at once. */
   canMark?: boolean;
+  /** Several days were marked at once: requests waiting on them are now closed. */
+  onMarked?: () => void;
 }) {
   const [month, setMonth] = useState(() => {
     const now = new Date();
@@ -243,10 +247,20 @@ export function AttendanceCalendar({
   const { data, error, isLoading, reload } = useApiQuery<MyAttendancePeriod>(
     `/attendance/period?from=${from}&to=${to}${query}`,
   );
+  // Somebody else's waiting requests, where the signed-in person is the one who
+  // decides them. HR is not shown the ones waiting on a manager; marking a day
+  // closes its request all the same.
+  const { data: theirRequests, reload: reloadTheirRequests } = useApiQuery<Regularisation[]>(
+    canMark && employeeId ? `/attendance/regularisations?status=pending${query}` : null,
+  );
+  const requests = employeeId ? theirRequests : regularisations;
 
   useEffect(() => {
-    if (version > 0) reload();
-  }, [version, reload]);
+    if (version > 0) {
+      reload();
+      reloadTheirRequests();
+    }
+  }, [version, reload, reloadTheirRequests]);
 
   const byDate = useMemo(() => {
     const rows = new Map<string, AttendanceDay>();
@@ -272,11 +286,11 @@ export function AttendanceCalendar({
   }, [data]);
   const pendingByDate = useMemo(() => {
     const map = new Map<string, Regularisation>();
-    regularisations
+    (requests ?? [])
       .filter((r) => r.status === "pending")
       .forEach((r) => map.set(r.attendance_date, r));
     return map;
-  }, [regularisations]);
+  }, [requests]);
   const shifts = useMemo(
     () => new Map((data?.shifts ?? []).map((shift) => [shift.id, shift])),
     [data],
@@ -547,11 +561,14 @@ export function AttendanceCalendar({
                   <MarkDaysPanel
                     employeeId={employeeId}
                     picked={picked}
+                    waiting={picked.filter((iso) => pendingByDate.has(iso))}
                     isLocked={data.is_locked}
                     onClear={() => setPicked([])}
                     onMarked={() => {
                       setPicked([]);
                       reload();
+                      reloadTheirRequests();
+                      onMarked?.();
                     }}
                   />
                 ) : (
@@ -640,6 +657,8 @@ function DayDetail({
   );
   const row = info.row;
   const canCorrect = hasHappened && info.kind !== "before_joining";
+  // A waiting request stops a second request, never a change HR applies at once.
+  const heldByRequest = Boolean(info.pending) && !canMark;
 
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-border p-4">
@@ -816,7 +835,6 @@ function DayDetail({
                   variant={row?.status === status ? "secondary" : "outline"}
                   size="sm"
                   className="px-2"
-                  disabled={Boolean(info.pending)}
                   onClick={() => onRequest("status_change", iso, row, isLocked, today, status)}
                 >
                   <Icon /> {label}
@@ -824,7 +842,8 @@ function DayDetail({
               ))}
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Applied at once, and the day shows as marked manually.
+              Applied at once, and the day shows as marked manually. If a correction is waiting for
+              this day, your mark replaces it and the employee is told.
             </p>
           </div>
         </>
@@ -840,7 +859,7 @@ function DayDetail({
                   variant="outline"
                   size="sm"
                   className="justify-start"
-                  disabled={Boolean(info.pending)}
+                  disabled={heldByRequest}
                   onClick={() => onRequest("missed_punch", iso, row, isLocked, today)}
                 >
                   <Fingerprint /> {canMark ? "Add missed punch" : "Missed punch"}
@@ -849,7 +868,7 @@ function DayDetail({
                   variant="outline"
                   size="sm"
                   className="justify-start"
-                  disabled={Boolean(info.pending)}
+                  disabled={heldByRequest}
                   onClick={() => onRequest("status_change", iso, row, isLocked, today)}
                 >
                   <PencilLine /> {canMark ? "Correct with times" : "Correct attendance"}
@@ -860,7 +879,7 @@ function DayDetail({
               variant="outline"
               size="sm"
               className="justify-start"
-              disabled={Boolean(info.pending)}
+              disabled={heldByRequest}
               onClick={() => onRequest("on_duty", iso, row, isLocked, today)}
             >
               <Briefcase /> On duty
@@ -869,7 +888,7 @@ function DayDetail({
               variant="outline"
               size="sm"
               className="justify-start"
-              disabled={Boolean(info.pending)}
+              disabled={heldByRequest}
               onClick={() => onRequest("work_from_home", iso, row, isLocked, today)}
             >
               <House /> Work from home
@@ -877,7 +896,7 @@ function DayDetail({
             {info.pending && (
               <p className="text-xs text-muted-foreground">
                 {canMark
-                  ? "A request for this day is waiting for a decision. Approve or reject it in Approvals first."
+                  ? "A request for this day is waiting for a decision. What you set here is applied at once and closes the request."
                   : "A request for this day is waiting for a decision. Withdraw it below to ask for something different."}
               </p>
             )}

@@ -222,7 +222,9 @@ export function CompOffPanel({
           description:
             scope === "mine"
               ? "Claims you make for working a holiday or a weekly off show up here."
-              : "Nobody you can see has claimed comp-off.",
+              : isHr
+                ? "Claims waiting on a manager are not listed. They show here once they are decided."
+                : "Nobody you can see has claimed comp-off.",
         }}
       />
 

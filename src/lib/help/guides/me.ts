@@ -224,7 +224,7 @@ export const ME_GUIDES: Record<string, PageGuide> = {
         title: "Approve or decline your team's leave",
         roles: [...MANAGERS],
         steps: [
-          "Open the Approvals tab. Leave and comp-off claims go to the person's manager (or the approver your approval rules name), or to whoever that person handed their approvals to. HR sees one only when no manager can decide it: there is none, or they have left or cannot sign in.",
+          "Open the Approvals tab. Leave and comp-off claims go to the person's manager (or the approver your approval rules name), or to whoever that person handed their approvals to. Admins and HR cannot see or decide one while it waits, unless no manager can: there is none, or they have left or cannot sign in.",
           "Each leave request shows the person's balance and what approving leaves. Holiday and Week off use no balance, so none is shown.",
           "Press Approve, or Decline with a reason the person will see. A request the balance no longer covers cannot be approved.",
         ],
@@ -326,7 +326,18 @@ export const ME_GUIDES: Record<string, PageGuide> = {
       },
       {
         title: "Decide correction requests",
-        steps: ["Open the Requests tab and press Approve, or Reject with a reason."],
+        steps: [
+          "Open the Requests tab and press Approve, or Reject with a reason.",
+          "Each request goes to the person's manager. Admins and HR cannot see or decide it unless no manager can; to change a day, they mark it on the employee's profile.",
+        ],
+      },
+      {
+        title: "Approve or reject many requests together",
+        steps: [
+          "In the Requests tab, tick the requests you want, or tick Select all. Search or filter first to select only those that match.",
+          "Press Approve or Reject above the list. Check the list of requests, and for Reject type one reason that everyone will see.",
+          "Press the button to confirm and keep the page open until it finishes. Any request that can't be decided stays as it was, with the reason shown.",
+        ],
       },
       {
         title: "Resolve exceptions",
@@ -1102,6 +1113,13 @@ export const ME_GUIDES: Record<string, PageGuide> = {
         steps: [
           "Open the tab (Personal, Family & nominees, Education & experience, Statutory & bank).",
           "Press Edit for details you may change yourself, or Request change for those HR must approve (bank, IDs, legal name, address, nominees).",
+        ],
+      },
+      {
+        title: "See your ESIC number and insurance cards",
+        steps: [
+          "Open the ESIC & insurance tab. HR fills it in; ask them if something is missing or wrong.",
+          "Press View to open a card, or Download to keep a copy.",
         ],
       },
       {

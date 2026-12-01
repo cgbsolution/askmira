@@ -315,6 +315,15 @@ export interface RegularisationQueueItem extends Regularisation {
   period_locked: boolean;
 }
 
+/** What became of one request in a bulk decision. */
+export interface RegularisationOutcome {
+  id: string;
+  /** "advanced": approved at this step, now with the next approver. "failed": left as it was. */
+  outcome: "approved" | "rejected" | "advanced" | "failed";
+  /** Why it failed. */
+  detail: string | null;
+}
+
 export type AttendanceExceptionKind =
   | "needs_regularisation"
   | "absent"
@@ -332,7 +341,8 @@ export interface AttendanceException {
   late_by_minutes: number;
   early_by_minutes: number;
   detail: string;
-  has_pending_regularisation: boolean;
+  /** Null: not shown. A request waiting on somebody's manager is not HR's to see. */
+  has_pending_regularisation: boolean | null;
 }
 
 export interface AttendanceExceptionReport {

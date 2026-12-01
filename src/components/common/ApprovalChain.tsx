@@ -13,15 +13,21 @@ const STATUS_VARIANT: Record<ApprovalStep["status"], "success" | "warning" | "mu
   rejected: "destructive",
 };
 
+/** Whose turn a chained request is, and which step of how many; null when nobody's. */
+export function currentStep(
+  chain: ApprovalStep[] | undefined | null,
+): { step: ApprovalStep; number: number; total: number } | null {
+  const index = chain?.findIndex((step) => step.status === "pending") ?? -1;
+  return chain && index >= 0 ? { step: chain[index], number: index + 1, total: chain.length } : null;
+}
+
 /** One line on where a chained request stands: who it waits on, and the step. */
 export function chainSummary(chain: ApprovalStep[] | undefined | null): string | null {
-  if (!chain || chain.length === 0) return null;
-  const index = chain.findIndex((step) => step.status === "pending");
-  if (index < 0) return null;
-  const step = chain[index];
-  return chain.length > 1
-    ? `Step ${index + 1} of ${chain.length}: ${step.approver_name}`
-    : `Waiting on ${step.approver_name}`;
+  const current = currentStep(chain);
+  if (!current) return null;
+  return current.total > 1
+    ? `Step ${current.number} of ${current.total}: ${current.step.approver_name}`
+    : `Waiting on ${current.step.approver_name}`;
 }
 
 /** Every approver in order, with who decided each step and what they said. */

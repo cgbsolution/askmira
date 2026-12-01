@@ -143,6 +143,7 @@ export default function TimePage() {
             <RequestsTable
               employeeId={user?.employee_id ?? null}
               canSeeOthers={isHr || isManager}
+              isHr={isHr}
               version={version}
               onChanged={refresh}
             />

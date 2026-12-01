@@ -16,8 +16,9 @@ import {
 import { fetchFile } from "@/lib/api";
 
 /**
- * A vault document shown in place: PDFs in the browser's viewer, images as
- * they are, anything else with a prompt to download it instead.
+ * A vault document (or another stored file, by its `path`) shown in place:
+ * PDFs in the browser's viewer, images as they are, anything else with a
+ * prompt to download it instead.
  *
  * The object URL is revoked when the dialog closes, so the file does not stay
  * addressable in the page.
@@ -27,21 +28,22 @@ export function DocumentViewerDialog({
   onOpenChange,
   onDownload,
 }: {
-  document: { id: string | number; title: string } | null;
+  /** `path` is where the file is, when it is not a vault document's download. */
+  document: { id: string | number; title: string; path?: string } | null;
   onOpenChange: (open: boolean) => void;
   onDownload: () => void;
 }) {
   const [file, setFile] = useState<{ url: string; type: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const id = document?.id;
+  const path = document ? (document.path ?? `/documents/${document.id}/download`) : null;
 
   useEffect(() => {
-    if (id === undefined) return;
+    if (path === null) return;
     let url: string | null = null;
     let cancelled = false;
     setFile(null);
     setError(null);
-    fetchFile(`/documents/${id}/download`)
+    fetchFile(path)
       .then(({ blob }) => {
         if (cancelled) return;
         url = URL.createObjectURL(blob);
@@ -54,7 +56,7 @@ export function DocumentViewerDialog({
       cancelled = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [id]);
+  }, [path]);
 
   const isPdf = file?.type === "application/pdf";
   const isImage = file?.type.startsWith("image/") ?? false;

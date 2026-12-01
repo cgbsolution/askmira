@@ -81,11 +81,22 @@ export const COMPANY_GUIDES: Record<string, PageGuide> = {
         ],
       },
       {
+        title: "Fill in the ESIC number and insurance cards",
+        roles: [...HR],
+        steps: [
+          "Open the ESIC & insurance tab. Only HR and admins can change it; the employee can see it.",
+          "Press Edit to enter the 10-digit ESIC number, which payroll and the ESIC return use.",
+          "Press Add card, choose the type and whom it covers, enter the insurer and numbers, and attach the card as a PDF, PNG or JPEG. An ESIC card needs only its file.",
+          "Use the pencil to change a card or replace its file, and the bin to delete it.",
+        ],
+      },
+      {
         title: "Mark someone's attendance",
         roles: [...HR],
         steps: [
           "Open the Attendance tab, click the day and choose Missed punch, Correct attendance, On duty or Work from home.",
           "Give the times or status and a reason, then Apply. It is applied at once, with no approval; a locked payroll period must be unlocked first.",
+          "If the employee has a correction waiting for that day, your change replaces it and they are told. You do not need to see or decide the request.",
           "Your own days work the same way only if you have no manager. With a manager, ask from Attendance → My attendance and your manager approves it.",
         ],
       },

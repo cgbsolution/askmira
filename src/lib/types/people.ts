@@ -757,6 +757,32 @@ export interface BankAccountSummary {
   created_at: string;
 }
 
+export type InsuranceCardKind = "esic" | "health" | "accident" | "life" | "other";
+
+/** One card on the ESIC & insurance tab. HR and admins fill these in; the person reads them. */
+export interface InsuranceCard {
+  id: string;
+  employee_id: string;
+  kind: InsuranceCardKind;
+  kind_label: string;
+  insurer: string | null;
+  policy_number: string | null;
+  /** Never set for an ESIC card: its number is the ESIC number on the record. */
+  card_number: string | null;
+  /** The family member the card is for; null for the employee. */
+  member_name: string | null;
+  sum_insured: string | null;
+  valid_from: string | null;
+  valid_until: string | null;
+  is_expired: boolean;
+  remarks: string | null;
+  has_file: boolean;
+  file_mime_type: string | null;
+  file_size_bytes: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type ProfileChangeStatus = "pending" | "approved" | "rejected" | "withdrawn";
 
 export interface ChangeRequest {

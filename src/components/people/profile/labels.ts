@@ -28,7 +28,7 @@ export const WHY_HR: Partial<Record<ProfileSection, string>> = {
   identity: "Your legal name and date of birth appear on Form 16, PF and ESI records.",
   addresses: "Your address decides Professional Tax and appears on Form 16 and PF KYC.",
   nominees: "Nominations are statutory declarations for PF, gratuity and insurance.",
-  statutory: "PAN, UAN, Aadhaar, PF and ESI numbers go into statutory returns.",
+  statutory: "PAN, UAN, Aadhaar and PF numbers go into statutory returns.",
   bank_account: "Your salary is credited to this account.",
 };
 
@@ -99,7 +99,7 @@ export const FIELD_LABEL: Record<string, string> = {
   aadhaar_last4: "Aadhaar",
   aadhaar: "Aadhaar",
   pf_number: "PF number",
-  esi_number: "ESI number",
+  esi_number: "ESIC number",
   account_number_masked: "Account number",
   account_number: "Account number",
   ifsc: "IFSC",

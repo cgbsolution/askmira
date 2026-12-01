@@ -28,6 +28,7 @@ import {
 } from "@/components/people/labels";
 import { LifecycleTimeline } from "@/components/people/LifecycleTimeline";
 import { ChangeRequestsPanel } from "@/components/people/profile/ChangeRequestsPanel";
+import { InsuranceTab } from "@/components/people/profile/InsuranceTab";
 import { PhotoDialog } from "@/components/people/profile/PhotoDialog";
 import {
   AddressesCard,
@@ -297,12 +298,13 @@ export function ProfileView({
       </Card>
 
       <Tabs defaultValue="overview">
-        <TabsList className="h-auto flex-wrap">
+        <TabsList className="h-auto flex-wrap max-lg:rounded-2xl">
           <TabsTrigger value="overview">Overview</TabsTrigger>
           {seesPrivate && <TabsTrigger value="personal">Personal</TabsTrigger>}
           {seesPrivate && <TabsTrigger value="family">Family &amp; nominees</TabsTrigger>}
           {seesPrivate && <TabsTrigger value="background">Education &amp; experience</TabsTrigger>}
           {seesPrivate && <TabsTrigger value="statutory">Statutory &amp; bank</TabsTrigger>}
+          {seesPrivate && <TabsTrigger value="insurance">ESIC &amp; insurance</TabsTrigger>}
           <TabsTrigger value="employment">Employment</TabsTrigger>
           {seesPay && <TabsTrigger value="compensation">Compensation</TabsTrigger>}
           {seesPrivate && <TabsTrigger value="documents">Documents</TabsTrigger>}
@@ -411,6 +413,20 @@ export function ProfileView({
                 <StatutoryCard profile={data} isSelf={isSelf} onEdit={onEdit} />
                 <BankCard profile={data} isSelf={isSelf} onEdit={onEdit} />
               </>
+            ))}
+          </TabsContent>
+        )}
+
+        {seesPrivate && (
+          <TabsContent value="insurance" className="mt-4">
+            {withProfile((data) => (
+              <InsuranceTab
+                employee={employee}
+                profile={data}
+                isSelf={isSelf}
+                canEdit={isHr}
+                onProfileSaved={profile.setData}
+              />
             ))}
           </TabsContent>
         )}

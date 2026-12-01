@@ -23,7 +23,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { ArrowDown, ArrowUp, ChevronsUpDown, Download, Loader2, Settings2, X } from "lucide-react";
 import { usePathname } from "next/navigation";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { EmptyState } from "@/components/common/EmptyState";
 import { ErrorState } from "@/components/common/ErrorState";
@@ -39,6 +39,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -172,6 +173,12 @@ export type DataTableProps<TData, TValue> = {
   selectable?: boolean;
   /** Actions on the ticked rows, in the bar that appears once any are ticked. */
   bulkActions?: (selected: TData[], clearSelection: () => void) => React.ReactNode;
+  /**
+   * Keeps that bar in view with nothing ticked, starting with a "Select all"
+   * box: for a list worked through in bulk, such as a queue of requests.
+   * `bulkActions` then also runs with no rows, to show its buttons disabled.
+   */
+  keepBulkBar?: boolean;
   /** The CSV's file name, without ".csv". `false` hides Export. Defaults to the noun. */
   exportName?: string | false;
   /**
@@ -350,6 +357,7 @@ export function DataTable<TData, TValue>({
   searchSuggestions,
   selectable: selectableProp = true,
   bulkActions,
+  keepBulkBar = false,
   exportName,
   onExport,
   columnPicker = true,
@@ -487,6 +495,7 @@ export function DataTable<TData, TValue>({
   // A server-paged list shows one page at a time, so the rows ticked on other
   // pages are kept here: ticking survives Next, Previous and a new search.
   const picked = useRef(new Map<string, TData>());
+  const selectAllId = useId();
   const [selectingAll, setSelectingAll] = useState(false);
   const [exporting, setExporting] = useState(false);
   if (server) {
@@ -763,14 +772,49 @@ export function DataTable<TData, TValue>({
     ? "[&_td:first-child]:pl-6 [&_th:first-child]:pl-6 [&_td:last-child]:pr-6 [&_th:last-child]:pr-6"
     : "[&_td:first-child]:pl-4 [&_th:first-child]:pl-4 [&_td:last-child]:pr-4 [&_th:last-child]:pr-4";
 
+  // Ticked, then narrowed out of view by a search or filter: the bulk actions
+  // still act on them, so the bar says they are there.
+  const hiddenSelected =
+    server || selectedCount === 0 ? 0 : selectedCount - filteredRows.filter((row) => row.getIsSelected()).length;
+  const canSelectEverything = !server || Boolean(server.fetchAll);
+  const everythingSelected = total > 0 && (server ? selectedCount >= total : table.getIsAllRowsSelected());
   const selectionBar =
-    selectedCount > 0 ? (
-      <div className={cn("flex flex-wrap items-center gap-3 border-b border-border bg-blush-50 py-2 text-sm", edge)}>
-        <span className="font-medium text-foreground">
-          {selectedCount} selected
-          {server && selectedCount > pageSelected.length ? ` (${selectedCount - pageSelected.length} on other pages)` : ""}
-        </span>
-        {(server ? Boolean(server.fetchAll) && selectedCount < total : !table.getIsAllRowsSelected()) &&
+    selectedCount > 0 || (keepBulkBar && selectable && total > 0) ? (
+      <div
+        data-slot="bulk-bar"
+        className={cn(
+          "flex flex-wrap items-center gap-3 border-b border-border bg-blush-50 py-2 text-sm dark:bg-blush-900/40",
+          edge,
+        )}
+      >
+        {keepBulkBar && canSelectEverything && total > 0 && (
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id={selectAllId}
+              checked={everythingSelected || (selectedCount > 0 ? "indeterminate" : false)}
+              disabled={selectingAll}
+              onCheckedChange={(value) => {
+                if (value) void selectEverything();
+                else if (server) clearSelection();
+                else table.toggleAllRowsSelected(false);
+              }}
+            />
+            <Label htmlFor={selectAllId} className="cursor-pointer font-medium whitespace-nowrap">
+              Select all ({total})
+            </Label>
+          </div>
+        )}
+        {selectedCount > 0 && (
+          <span className="font-medium text-foreground" aria-live="polite">
+            {selectedCount} selected
+            {server && selectedCount > pageSelected.length
+              ? ` (${selectedCount - pageSelected.length} on other pages)`
+              : ""}
+            {hiddenSelected > 0 ? ` (${hiddenSelected} hidden by your search or filters)` : ""}
+          </span>
+        )}
+        {!keepBulkBar &&
+          (server ? canSelectEverything && selectedCount < total : !table.getIsAllRowsSelected()) &&
           table.getIsAllPageRowsSelected() &&
           total > visibleRows.length && (
             <Button
@@ -789,9 +833,11 @@ export function DataTable<TData, TValue>({
             {bulkActions(selectedOriginals, clearSelection)}
           </div>
         )}
-        <Button variant="ghost" size="sm" className="ml-auto" onClick={clearSelection}>
-          <X /> Clear
-        </Button>
+        {selectedCount > 0 && (
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={clearSelection}>
+            <X /> Clear
+          </Button>
+        )}
       </div>
     ) : null;
 
