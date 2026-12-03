@@ -5,7 +5,7 @@ import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { FormField } from "@/components/common/FormField";
-import { apiMessage, RULE_TYPE_LABEL } from "@/components/payroll/labels";
+import { apiMessage, RULE_TYPE_LABEL, STANDARD_PRORATION } from "@/components/payroll/labels";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,28 +35,22 @@ const STATE_TYPES: RuleType[] = ["professional_tax", "labour_welfare_fund"];
 
 /**
  * Where a type has no version yet, what "Start from" fills in. Pay pro-rating
- * names the standard wage types a short month pays its share of, rounded as
- * the salary structure rounds (whole rupees), as a hand-made register does.
+ * starts from the standard payroll already applies: the wage types a short
+ * month pays its share of, rounded as the salary structure rounds (whole
+ * rupees), as a hand-made register does.
  */
 const STARTING_POINT: Partial<Record<RuleType, Record<string, unknown>>> = {
   proration: {
-    pro_rate_codes: [
-      "BONUS",
-      "GRATUITY",
-      "BONUS_PROVISION",
-      "GRATUITY_PROVISION",
-      "PF_MANUAL",
-      "PF_ER_MANUAL",
-      "ESIC_MANUAL",
-      "ESIC_ER_MANUAL",
-    ],
-    rounding: "structure",
+    pro_rate_codes: [...STANDARD_PRORATION.rules.pro_rate_codes],
+    rounding: STANDARD_PRORATION.rules.rounding,
   },
 };
 
 const TYPE_HINT: Partial<Record<RuleType, string>> = {
   proration:
-    "pro_rate_codes: the wage types pro-rated for unpaid days from this date, whatever each salary saved. " +
+    "Only to change the standard, which applies from 1 Nov 2026 with no version. " +
+    "pro_rate_codes: the wage types pro-rated for unpaid days from this date, whatever each salary saved; " +
+    "an empty list with paise rounding turns the standard off. " +
     "rounding: structure (to the salary structure's rounding, usually whole rupees) or paise. " +
     "Months before this date are recomputed exactly as they were paid.",
   pf:

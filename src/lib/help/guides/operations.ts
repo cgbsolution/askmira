@@ -351,9 +351,9 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
       {
         title: "Pay bonus, gratuity and typed PF/ESIC by days worked",
         steps: [
-          "Press New version and pick Pay pro-rating (unpaid days). Press Start from the current version to fill in the standard wage types and whole-rupee rounding.",
-          "Give the month it starts from (for example 1 Nov 2026), cite the source and enter it. Another admin approves it before payroll uses it.",
-          "From that month a short month pays those wage types their share for the days paid, whatever each salary saved. Earlier months recompute exactly as they were paid.",
+          "Nothing to set up: from 1 Nov 2026 every workspace is on the standard. A short month pays bonus, gratuity, their provisions and typed PF/ESIC their share for the days paid, rounded as the salary structure rounds (usually whole rupees). Earlier months recompute exactly as they were paid.",
+          "To change it, press New version, pick Pay pro-rating (unpaid days) and press Start from the current version. Edit the wage types, give the month it starts from, cite the source and enter it. Another admin approves it before payroll uses it.",
+          "To turn the standard off, enter a version with an empty pro_rate_codes list and paise rounding.",
         ],
       },
       {

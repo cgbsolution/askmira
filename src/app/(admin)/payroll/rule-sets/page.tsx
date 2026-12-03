@@ -1,6 +1,6 @@
 "use client";
 
-import { BadgeCheck, FileJson, ShieldAlert } from "lucide-react";
+import { BadgeCheck, CalendarDays, FileJson, ShieldAlert } from "lucide-react";
 import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -8,7 +8,12 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DataPanel } from "@/components/common/DataPanel";
 import { PageShell } from "@/components/common/PageShell";
 import { RequireRole } from "@/components/common/RequireRole";
-import { apiMessage, formatMoment, RULE_TYPE_LABEL } from "@/components/payroll/labels";
+import {
+  apiMessage,
+  formatMoment,
+  RULE_TYPE_LABEL,
+  STANDARD_PRORATION,
+} from "@/components/payroll/labels";
 import { NewRuleSetDialog } from "@/components/payroll/NewRuleSetDialog";
 import { StatutoryUpdates } from "@/components/payroll/StatutoryUpdates";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -44,6 +49,8 @@ export default function RuleSetsPage() {
   }, [data]);
 
   const selected = (data ?? []).find((row) => row.id === selectedId) ?? null;
+  // With no pay pro-rating version of its own, the workspace is on the standard.
+  const onStandardProration = !!data && !data.some((row) => row.rule_type === "proration");
 
   const approve = async () => {
     if (!approving) return;
@@ -75,6 +82,19 @@ export default function RuleSetsPage() {
           approved by someone other than the person who entered it.
         </AlertDescription>
       </Alert>
+
+      {onStandardProration && (
+        <Alert>
+          <CalendarDays />
+          <AlertTitle>Pay pro-rating: the standard is in force</AlertTitle>
+          <AlertDescription>
+            From {formatDay(STANDARD_PRORATION.from, true)}, a short month pays bonus, gratuity,
+            their provisions and typed PF/ESIC their share for the days paid, whatever each salary
+            saved, and rounds pro-rated pay as the salary structure rounds (usually whole rupees).
+            Earlier months compute as they were paid. To change it, enter a Pay pro-rating version.
+          </AlertDescription>
+        </Alert>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <DataPanel

@@ -85,6 +85,28 @@ export const RULE_TYPE_LABEL: Record<string, string> = {
   proration: "Pay pro-rating (unpaid days)",
 };
 
+/**
+ * The standard pay pro-rating payroll applies, with no version of the
+ * workspace's own, to periods ending on or after `from`. It mirrors
+ * `STANDARD_PRORATION_*` in the backend's `services/payroll/engine.py`.
+ */
+export const STANDARD_PRORATION = {
+  from: "2026-11-01",
+  rules: {
+    pro_rate_codes: [
+      "BONUS",
+      "GRATUITY",
+      "BONUS_PROVISION",
+      "GRATUITY_PROVISION",
+      "PF_MANUAL",
+      "PF_ER_MANUAL",
+      "ESIC_MANUAL",
+      "ESIC_ER_MANUAL",
+    ],
+    rounding: "structure",
+  },
+} as const;
+
 export const COMPONENT_TYPE_LABEL: Record<string, string> = {
   earning: "Earning",
   deduction: "Deduction",
