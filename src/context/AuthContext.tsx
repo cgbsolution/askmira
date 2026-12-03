@@ -6,6 +6,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 
 import { ApiError, get, post } from "@/lib/api";
 import { roleAllows } from "@/lib/access";
+import { forgetPageTabs } from "@/lib/page-tabs";
 import type { Audience, AuthResponse, AuthUser, CompanyBrand, SavedAccount, Tenant } from "@/lib/types";
 
 interface AuthContextValue {
@@ -198,6 +199,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setTenant(null);
       setCompany(null);
       announceSession(null);
+      // The pages left open in tabs name people and records: not for the next person here.
+      forgetPageTabs();
       // Accounts still signed in here are offered on the sign-in page.
       router.push("/signin");
     },

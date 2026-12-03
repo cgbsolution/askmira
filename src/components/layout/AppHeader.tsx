@@ -15,7 +15,6 @@ import {
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AccountSwitchItems, SignOutItems, useSavedAccounts } from "@/components/auth/AccountSwitcher";
@@ -24,6 +23,7 @@ import { CompanyMark } from "@/components/brand/CompanyLogo";
 import { PredictiveSearch, rankSuggestions, type Suggestion } from "@/components/common/PredictiveSearch";
 import { HelpButton } from "@/components/help/HelpPanel";
 import { useConnectorRail } from "@/components/layout/ConnectorSidebar";
+import { PageTabsToggle, TabLink, useOpenPage } from "@/components/layout/PageTabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,14 +56,16 @@ import { cn, humanizeRole, initials } from "@/lib/utils";
  * by their section's) and the people the directory would show them. Picking
  * one opens it; Enter goes to the directory with the words applied. The bell
  * links to the inbox; the unread count is shown by the notifications work,
- * not guessed here.
+ * not guessed here. Beside the help button, the switch that opens pages in
+ * tabs below this bar (PageTabs); with it on, whatever is picked here opens
+ * in a tab.
  */
 export function AppHeader() {
   const t = useT();
   const { toggleSidebar } = useSidebar();
   const quickAccess = useConnectorRail();
   const { theme, toggleTheme } = useTheme();
-  const router = useRouter();
+  const openPage = useOpenPage();
   const { user, tenant, company, hasRole } = useAuth();
   const productRoles = useProductRoles();
   // Outside HR the directory is the person's own team, so that is what this searches.
@@ -90,12 +92,12 @@ export function AppHeader() {
           keywords: `${section} ${page.path.replaceAll("/", " ").replaceAll("-", " ")}`,
           group: t("Pages"),
           icon: page.icon ?? entry.section.icon,
-          onSelect: () => router.push(page.path),
+          onSelect: () => openPage(page.path),
         });
       }
     }
     return lines;
-  }, [user, tenant, productRoles, router, t]);
+  }, [user, tenant, productRoles, openPage, t]);
 
   // The people the directory would show: everyone for HR, their own circle for anybody else.
   const findPeople = useCallback(
@@ -120,13 +122,13 @@ export function AppHeader() {
               </AvatarFallback>
             </Avatar>
           ),
-          onSelect: () => router.push(`/people/${person.id}`),
+          onSelect: () => openPage(`/people/${person.id}`),
         };
       });
       // The server finds the words anywhere; names that start with them come first.
       return rankSuggestions(lines, query, 6);
     },
-    [router, t],
+    [openPage, t],
   );
   // Resolved after mount: the platform is the viewer's, and guessing it during
   // server rendering would hand the client a different string to hydrate.
@@ -186,7 +188,7 @@ export function AppHeader() {
           emptyText={t("No page or person matches. Press Enter to search the directory.")}
           submitLabel={(query) => `${t("Search the directory for")} “${query}”`}
           onSubmit={(query) => {
-            router.push(query ? `/people?search=${encodeURIComponent(query)}` : "/people");
+            openPage(query ? `/people?search=${encodeURIComponent(query)}` : "/people");
             // The directory's own search box takes the words from here, where they
             // can be refined; kept here too, the two boxes would drift apart.
             setTerm("");
@@ -223,6 +225,8 @@ export function AppHeader() {
           <LayoutGrid />
         </Button>
 
+        <PageTabsToggle className={cn(round, "hidden md:inline-flex")} />
+
         <HelpButton className={round} />
 
         <Button
@@ -236,9 +240,9 @@ export function AppHeader() {
         </Button>
 
         <Button variant="outline" size="icon" className={round} aria-label="Notifications" asChild>
-          <Link href="/notifications">
+          <TabLink href="/notifications">
             <Bell />
-          </Link>
+          </TabLink>
         </Button>
 
         <UserMenu />
@@ -294,20 +298,20 @@ function UserMenu() {
         <AccountSwitchItems accounts={accounts} />
         <DropdownMenuSeparator className="my-2" />
         <DropdownMenuItem asChild className="gap-3 rounded-lg px-3 py-2 font-medium">
-          <Link href="/profile">
+          <TabLink href="/profile">
             <UserCircle2 /> {t("My profile")}
-          </Link>
+          </TabLink>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="gap-3 rounded-lg px-3 py-2 font-medium">
-          <Link href="/compliance/privacy">
+          <TabLink href="/compliance/privacy">
             <ShieldCheck /> {t("My privacy")}
-          </Link>
+          </TabLink>
         </DropdownMenuItem>
         {hasRole(...HR) ? (
           <DropdownMenuItem asChild className="gap-3 rounded-lg px-3 py-2 font-medium">
-            <Link href="/operator">
+            <TabLink href="/operator">
               <Building2 /> {t("Client workspaces")}
-            </Link>
+            </TabLink>
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuSub>

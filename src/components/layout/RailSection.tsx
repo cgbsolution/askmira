@@ -4,6 +4,7 @@ import { ChevronRight, ExternalLink, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import React from "react";
 
+import { TabLink } from "@/components/layout/PageTabs";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   DropdownMenu,
@@ -60,6 +61,7 @@ export function ActiveBar() {
  *
  * Expanded, a multi-page section unfolds its pages beneath it. Collapsed to
  * icons there is no room to unfold, so the same pages fly out towards the page.
+ * Its links open their page in a tab when tabs are on (TabLink).
  */
 export function RailSection({
   section,
@@ -120,7 +122,7 @@ export function RailSection({
           tooltip={tooltip(t(section.name))}
           className={ROW}
         >
-          <Link
+          <TabLink
             href={pages[0].path}
             onClick={onNavigate}
             aria-current={inSection ? "page" : undefined}
@@ -128,7 +130,7 @@ export function RailSection({
             {inSection && <ActiveBar />}
             <NavChip icon={section.icon} active={inSection} />
             <span>{t(section.name)}</span>
-          </Link>
+          </TabLink>
         </SidebarMenuButton>
       </SidebarMenuItem>
     );
@@ -151,13 +153,13 @@ export function RailSection({
               const current = page.path === activePage;
               return (
                 <DropdownMenuItem key={page.path} asChild>
-                  <Link
+                  <TabLink
                     href={page.path}
                     aria-current={current ? "page" : undefined}
                     className={cn(current && "font-semibold text-primary")}
                   >
                     {t(page.name)}
-                  </Link>
+                  </TabLink>
                 </DropdownMenuItem>
               );
             })}
@@ -199,13 +201,13 @@ export function RailSection({
                     isActive={current}
                     className="h-9 rounded-lg px-3 text-sidebar-foreground/80 hover:text-sidebar-foreground"
                   >
-                    <Link
+                    <TabLink
                       href={page.path}
                       onClick={onNavigate}
                       aria-current={current ? "page" : undefined}
                     >
                       <span>{t(page.name)}</span>
-                    </Link>
+                    </TabLink>
                   </SidebarMenuSubButton>
                 </SidebarMenuSubItem>
               );

@@ -8,6 +8,7 @@ import { AppHeader } from "@/components/layout/AppHeader";
 import { OperatorBanner } from "@/components/operators/OperatorBanner";
 import { PrivacySetupBanner } from "@/components/compliance/PrivacySetupBanner";
 import { AppSidebar } from "@/components/layout/AppSidebar";
+import { PageTabsOutlet, PageTabsProvider, PageTabStrip } from "@/components/layout/PageTabs";
 import { PlatformHeader, PlatformSidebar } from "@/components/layout/PlatformShell";
 import { ConnectorRailProvider, ConnectorSidebar } from "@/components/layout/ConnectorSidebar";
 import { SIDEBAR_COOKIE_NAME, SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -24,6 +25,20 @@ import {
 } from "@/lib/access";
 
 /**
+ * The page, or why it cannot be opened. Presentation only: the page is not
+ * rendered, so it makes no API calls the person was never going to be
+ * allowed. The API refuses them regardless. Reads the address from the tab
+ * it is drawn in (PageTabs), so a tab behind is judged by its own page.
+ */
+function GatedPage({ children }: { children: React.ReactNode }) {
+  const { user, tenant } = useAuth();
+  const pathname = usePathname();
+  const decision = decideAccess(pathname, user, tenant);
+  if (decision === "allowed") return <>{children}</>;
+  return <AccessDenied reason={decision} product={linkedProduct(resolvePage(pathname)?.section, tenant)} />;
+}
+
+/**
  * Whether the rail was left expanded last time. Only called once the session
  * has loaded, which never happens during server rendering.
  */
@@ -32,7 +47,7 @@ function sidebarWasOpen(): boolean {
 }
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { user, tenant, isAuthenticated, isLoading } = useAuth();
+  const { user, isAuthenticated, isLoading } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -75,10 +90,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  // Presentation only: the page is not rendered, so it makes no API calls the
-  // person was never going to be allowed. The API refuses them regardless.
-  const decision = decideAccess(pathname, user, tenant);
-
   if (platformOwner) {
     // Its own shell: no HR modules, no Miraa rail, no company banners.
     return (
@@ -96,28 +107,27 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
   return (
     <TooltipProvider delayDuration={200}>
-      {/* Two rails, each with its own state: navigation on the left, quick access on the right. */}
-      <ConnectorRailProvider>
-        <SidebarProvider defaultOpen={sidebarWasOpen()} className="min-w-0 flex-1">
-          <AppSidebar />
-          <SidebarInset className="min-w-0">
-            <AppHeader />
-            <div className="mx-auto w-full max-w-(--breakpoint-2xl) flex-1 p-4 md:p-6">
-              <OperatorBanner />
-              <PrivacySetupBanner />
-              {decision === "allowed" ? (
-                children
-              ) : (
-                <AccessDenied
-                  reason={decision}
-                  product={linkedProduct(resolvePage(pathname)?.section, tenant)}
-                />
-              )}
-            </div>
-          </SidebarInset>
-        </SidebarProvider>
-        <ConnectorSidebar />
-      </ConnectorRailProvider>
+      {/* Pages open as tabs below the header when the person turns that on. */}
+      <PageTabsProvider>
+        {/* Two rails, each with its own state: navigation on the left, quick access on the right. */}
+        <ConnectorRailProvider>
+          <SidebarProvider defaultOpen={sidebarWasOpen()} className="min-w-0 flex-1">
+            <AppSidebar />
+            <SidebarInset className="min-w-0">
+              <AppHeader />
+              <PageTabStrip />
+              <div className="mx-auto w-full max-w-(--breakpoint-2xl) flex-1 p-4 md:p-6">
+                <OperatorBanner />
+                <PrivacySetupBanner />
+                <PageTabsOutlet>
+                  <GatedPage>{children}</GatedPage>
+                </PageTabsOutlet>
+              </div>
+            </SidebarInset>
+          </SidebarProvider>
+          <ConnectorSidebar />
+        </ConnectorRailProvider>
+      </PageTabsProvider>
     </TooltipProvider>
   );
 }

@@ -1,13 +1,13 @@
 "use client";
 
 import { MoreVertical, ShieldCheck, UserCircle2 } from "lucide-react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { AccountSwitchItems, SignOutItems, useSavedAccounts } from "@/components/auth/AccountSwitcher";
 import { AskMiraLogo, AskMiraMark } from "@/components/brand/AskMiraLogo";
 import { CompanyLogo } from "@/components/brand/CompanyLogo";
+import { TabLink } from "@/components/layout/PageTabs";
 import { RailSection } from "@/components/layout/RailSection";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -120,7 +120,7 @@ export function AppSidebar() {
       {/* ── Brand + workspace ──────────────────────────────────────────── */}
       <SidebarHeader className="gap-0 p-0">
         <div className="flex h-[76px] shrink-0 items-center px-4 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
-          <Link
+          <TabLink
             href="/"
             onClick={closeOnMobile}
             aria-label={`${company?.name ?? tenant?.name ?? "AskMiraa"} home`}
@@ -139,7 +139,7 @@ export function AppSidebar() {
                 <AskMiraMark label="AskMiraa" className="hidden h-10 group-data-[collapsible=icon]:block" />
               </>
             )}
-          </Link>
+          </TabLink>
         </div>
 
         {tenant && (
@@ -230,14 +230,14 @@ export function AppSidebar() {
                   <AccountSwitchItems accounts={savedAccounts} onNavigate={closeOnMobile} />
                   <DropdownMenuSeparator />
                   <DropdownMenuItem asChild>
-                    <Link href="/profile" onClick={closeOnMobile}>
+                    <TabLink href="/profile" onClick={closeOnMobile}>
                       <UserCircle2 /> {t("My profile")}
-                    </Link>
+                    </TabLink>
                   </DropdownMenuItem>
                   <DropdownMenuItem asChild>
-                    <Link href="/compliance/privacy" onClick={closeOnMobile}>
+                    <TabLink href="/compliance/privacy" onClick={closeOnMobile}>
                       <ShieldCheck /> {t("My privacy")}
-                    </Link>
+                    </TabLink>
                   </DropdownMenuItem>
                   <SignOutItems accounts={savedAccounts} />
                 </DropdownMenuContent>

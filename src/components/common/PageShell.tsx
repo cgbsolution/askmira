@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { usePathname } from "next/navigation";
 import React from "react";
 
+import { usePageTabTitle } from "@/components/layout/PageTabs";
 import { GROUP_LABEL, resolvePage } from "@/lib/access";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,9 @@ import { cn } from "@/lib/utils";
  * onboarding) get the warm wash and the slab serif; Tier 1 screens (payroll,
  * statutory, analytics, admin) stay on a near-flat card and the grotesque,
  * where precision reads better than personality.
+ *
+ * The title also names the page's tab when pages open in tabs (PageTabs), so
+ * a profile's tab reads as the person, not "Employee profile".
  */
 export function PageShell({
   title,
@@ -41,6 +45,7 @@ export function PageShell({
   children: React.ReactNode;
 }) {
   const t = useT();
+  usePageTabTitle(t(title));
   const resolved = resolvePage(usePathname());
   const section = resolved?.section;
   const Icon = icon ?? resolved?.page.icon ?? section?.icon;
