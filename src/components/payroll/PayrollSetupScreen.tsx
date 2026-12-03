@@ -5,6 +5,7 @@ import Link from "next/link";
 import React from "react";
 
 import { PageShell } from "@/components/common/PageShell";
+import { PayrollSettingsCard } from "@/components/payroll/PayrollSettingsCard";
 import { Card, CardContent } from "@/components/ui/card";
 import { PAYROLL_SETUP } from "@/lib/access";
 import { useT } from "@/lib/i18n";
@@ -20,6 +21,7 @@ export function PayrollSetupScreen() {
       title="Payroll setup"
       description="Set up once, changed a few times a year: statutory rules, accounting and the pay programmes. Salary structures are in the Payroll menu."
     >
+      <PayrollSettingsCard />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {PAYROLL_SETUP.map((page) => (
           <Link

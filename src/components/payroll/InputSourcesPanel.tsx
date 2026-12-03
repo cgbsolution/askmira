@@ -13,6 +13,8 @@ const STATUS: Record<
   nothing_due: { label: "Nothing due", variant: "muted" },
   not_available: { label: "Not available yet", variant: "warning" },
   blocked: { label: "Held back", variant: "destructive" },
+  // Built and working, but this workspace chose not to pay it with salary.
+  switched_off: { label: "Switched off", variant: "muted" },
 };
 
 /** What each other module contributed to this run, as recorded at compute. */

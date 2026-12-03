@@ -263,6 +263,14 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
           "While you are on one, Payroll setup stays highlighted in the menu.",
         ],
       },
+      {
+        title: "Keep Expense Genie claims out of salary",
+        steps: [
+          "Under Paid with salary, switch off Pay approved Expense Genie claims with salary. Only an admin can change it.",
+          "Off, payslips, the salary register and the bank file carry salary only; finance pays approved claims from Expense Genie.",
+          "A run computed before the change keeps its claims until you press Recompute on it.",
+        ],
+      },
     ],
     tips: ["The monthly work (runs, salaries, adjustments, filings, bank files) stays in the Payroll menu."],
     related: [{ label: "Payroll runs", href: "/payroll" }],
@@ -340,8 +348,24 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
           "Enter the new values and the date they take effect, then submit it for approval.",
         ],
       },
+      {
+        title: "Pay bonus, gratuity and typed PF/ESIC by days worked",
+        steps: [
+          "Press New version and pick Pay pro-rating (unpaid days). Press Start from the current version to fill in the standard wage types and whole-rupee rounding.",
+          "Give the month it starts from (for example 1 Nov 2026), cite the source and enter it. Another admin approves it before payroll uses it.",
+          "From that month a short month pays those wage types their share for the days paid, whatever each salary saved. Earlier months recompute exactly as they were paid.",
+        ],
+      },
+      {
+        title: "Pro-rate the PF wage ceiling in a part month",
+        steps: [
+          "Start a new Provident Fund version from the current one and switch on Pro-rate the wage ceiling in a part month.",
+          "PF is then capped at the ceiling's share for the days paid, never below statutory_wage_ceiling (or the EPS ceiling when that is not given).",
+        ],
+      },
     ],
     tips: [
+      "An entered version that is not yet approved stops payroll computing the months it covers, so have it approved before you compute.",
       "A rule set is never edited in place: a change is a new version, so past runs keep the rates they used.",
       "Publish a statutory notice to tell people about a change.",
     ],

@@ -44,7 +44,12 @@ export interface VarianceFlag {
   note: string | null;
 }
 
-export type InputSourceStatus = "included" | "nothing_due" | "not_available" | "blocked";
+export type InputSourceStatus =
+  | "included"
+  | "nothing_due"
+  | "not_available"
+  | "blocked"
+  | "switched_off";
 
 export interface InputSource {
   key: string;
@@ -383,7 +388,14 @@ export type RuleType =
   | "bonus"
   | "labour_welfare_fund"
   | "tds_non_salary"
-  | "wage_deductions";
+  | "wage_deductions"
+  | "proration";
+
+/** The workspace's payroll choices (GET/PUT /payroll/settings). */
+export interface PayrollSettings {
+  /** Approved Expense Genie claims are paid on the payslip, with salary. */
+  pay_expense_genie_claims: boolean;
+}
 
 export interface RuleSet {
   id: string;

@@ -1,7 +1,7 @@
 "use client";
 
 import { Copy, Loader2, Plus } from "lucide-react";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { FormField } from "@/components/common/FormField";
@@ -17,6 +17,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -24,12 +25,56 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { get, post } from "@/lib/api";
 import type { RuleSet, RuleSetInput, RuleType } from "@/lib/types/payroll";
 import { DatePicker } from "@/components/common/DatePicker";
 
 const STATE_TYPES: RuleType[] = ["professional_tax", "labour_welfare_fund"];
+
+/**
+ * Where a type has no version yet, what "Start from" fills in. Pay pro-rating
+ * names the standard wage types a short month pays its share of, rounded as
+ * the salary structure rounds (whole rupees), as a hand-made register does.
+ */
+const STARTING_POINT: Partial<Record<RuleType, Record<string, unknown>>> = {
+  proration: {
+    pro_rate_codes: [
+      "BONUS",
+      "GRATUITY",
+      "BONUS_PROVISION",
+      "GRATUITY_PROVISION",
+      "PF_MANUAL",
+      "PF_ER_MANUAL",
+      "ESIC_MANUAL",
+      "ESIC_ER_MANUAL",
+    ],
+    rounding: "structure",
+  },
+};
+
+const TYPE_HINT: Partial<Record<RuleType, string>> = {
+  proration:
+    "pro_rate_codes: the wage types pro-rated for unpaid days from this date, whatever each salary saved. " +
+    "rounding: structure (to the salary structure's rounding, usually whole rupees) or paise. " +
+    "Months before this date are recomputed exactly as they were paid.",
+  pf:
+    "prorate_wage_ceiling: a part month caps PF at its share of wage_ceiling, never below " +
+    "statutory_wage_ceiling (or eps_wage_ceiling when that is not given).",
+};
+
+/** The JSON object in the box, or null while it is not one. */
+function parseRules(text: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    return value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Enter a new effective-dated version exactly as the SME supplied it. The
@@ -49,6 +94,16 @@ export function NewRuleSetDialog({ onCreated }: { onCreated: () => void }) {
   const [copying, setCopying] = useState(false);
 
   const isState = STATE_TYPES.includes(ruleType);
+  const parsed = useMemo(() => parseRules(rulesText), [rulesText]);
+
+  // The PF part-month switch edits the JSON in the box, so the two never disagree.
+  const setProrateCeiling = (on: boolean) => {
+    if (!parsed) return;
+    const next = { ...parsed };
+    if (on) next.prorate_wage_ceiling = true;
+    else delete next.prorate_wage_ceiling;
+    setRulesText(JSON.stringify(next, null, 2));
+  };
 
   // Most changes are a tweak of the version in force: start from its rules rather
   // than typing the JSON again.
@@ -60,6 +115,11 @@ export function NewRuleSetDialog({ onCreated }: { onCreated: () => void }) {
       const rows = await get<RuleSet[]>(`/payroll/rule-sets?${params}`);
       const latest = [...rows].sort((a, b) => b.effective_from.localeCompare(a.effective_from))[0];
       if (!latest) {
+        const start = STARTING_POINT[ruleType];
+        if (start) {
+          setRulesText(JSON.stringify(start, null, 2));
+          return;
+        }
         setError(`There is no ${RULE_TYPE_LABEL[ruleType] ?? ruleType} version for ${jurisdiction} yet to start from.`);
         return;
       }
@@ -175,7 +235,7 @@ export function NewRuleSetDialog({ onCreated }: { onCreated: () => void }) {
           <FormField htmlFor="rs-source" label="Source" hint="Notification, circular or gazette reference.">
             <Input id="rs-source" value={source} onChange={(event) => setSource(event.target.value)} />
           </FormField>
-          <FormField htmlFor="rs-rules" label="Rules (JSON)">
+          <FormField htmlFor="rs-rules" label="Rules (JSON)" hint={TYPE_HINT[ruleType]}>
             <div>
               <Button type="button" variant="outline" size="sm" disabled={copying} onClick={() => void copyCurrent()}>
                 {copying ? <Loader2 className="animate-spin" /> : <Copy />} Start from the current version
@@ -188,6 +248,24 @@ export function NewRuleSetDialog({ onCreated }: { onCreated: () => void }) {
               onChange={(event) => setRulesText(event.target.value)}
               spellCheck={false}
             />
+            {ruleType === "pf" && (
+              <div className="flex items-center justify-between gap-4 rounded-md border p-3">
+                <div className="grid gap-0.5">
+                  <Label htmlFor="rs-prorate-ceiling">Pro-rate the wage ceiling in a part month</Label>
+                  <p className="text-xs text-muted-foreground">
+                    {parsed
+                      ? "Sets prorate_wage_ceiling in the rules above."
+                      : "Enter or start from the rules first; this edits them."}
+                  </p>
+                </div>
+                <Switch
+                  id="rs-prorate-ceiling"
+                  checked={parsed?.prorate_wage_ceiling === true}
+                  disabled={!parsed}
+                  onCheckedChange={setProrateCeiling}
+                />
+              </div>
+            )}
           </FormField>
           <FormField htmlFor="rs-notes" label="Notes" optional>
             <Textarea id="rs-notes" value={notes} onChange={(event) => setNotes(event.target.value)} />
