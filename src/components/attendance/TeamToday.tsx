@@ -39,6 +39,7 @@ const STATE_LABELS: Record<TeamMemberState, string> = {
   week_off: "Week off",
   on_duty: "On duty",
   work_from_home: "Work from home",
+  no_punch_needed: "No punch needed",
 };
 
 const STATE_VARIANTS: Record<TeamMemberState, BadgeVariant> = {
@@ -50,6 +51,7 @@ const STATE_VARIANTS: Record<TeamMemberState, BadgeVariant> = {
   week_off: "muted",
   on_duty: "success",
   work_from_home: "success",
+  no_punch_needed: "secondary",
 };
 
 const FILTERS: { key: TeamMemberState | "all" | "late"; label: string }[] = [

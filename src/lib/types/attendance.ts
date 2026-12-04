@@ -228,7 +228,9 @@ export type TeamMemberState =
   | "holiday"
   | "week_off"
   | "on_duty"
-  | "work_from_home";
+  | "work_from_home"
+  /** Listed as not punching (a director, some admins) and has not punched today. */
+  | "no_punch_needed";
 
 export interface TeamMemberToday {
   employee_id: string;
@@ -487,6 +489,35 @@ export interface Assignment {
   cycle_start_date: string | null;
   effective_from: string;
   effective_to: string | null;
+}
+
+/** Someone counted present on working days without punching, from a date. */
+export interface PunchExemption {
+  id: string;
+  employee_id: string;
+  employee_code: string;
+  employee_name: string;
+  designation: string | null;
+  effective_from: string;
+  /** The last day it applies; null until ended. */
+  effective_to: string | null;
+  reason: string | null;
+}
+
+export interface PunchExemptionList {
+  today: string;
+  /** The earliest day an entry may start or end after (the day after the last lock); null: nothing locked. */
+  first_open_day: string | null;
+  /** Where the add form starts: early enough to clear the absent report's days. */
+  suggested_from: string;
+  rows: PunchExemption[];
+}
+
+export interface PunchExemptionInput {
+  employee_id: string;
+  effective_from: string;
+  effective_to?: string | null;
+  reason?: string | null;
 }
 
 export interface WorkLocationInput {

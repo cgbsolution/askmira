@@ -470,9 +470,19 @@ export const ME_GUIDES: Record<string, PageGuide> = {
         title: "Set the late-mark and correction rules",
         roles: ["admin"],
         steps: [
-          "Open Late marks & corrections.",
+          "Open Rules & no-punch people.",
           "Choose how many late marks make a half day: every 2nd, 3rd, 4th… late mark in a month becomes a half day automatically, never the 1st. The count restarts each month.",
           "Choose how many corrections a person may ask for per month, or No limit, and press Save.",
+        ],
+      },
+      {
+        title: "Stop absent emails for someone who doesn't punch",
+        roles: ["admin"],
+        steps: [
+          "Open Rules & no-punch people and press Add person under People who don't punch in and out.",
+          "Choose the director or admin, the first day (it starts early enough to clear the days the absent report covers) and, if you like, a last day and a reason. Press Add.",
+          "Their working days from that day are marked present at once, so they get no absent report email and lose no pay. Holidays, week offs and leave apply as usual.",
+          "To have them punch again, press End and choose their last day without punching. Delete undoes an entry added by mistake.",
         ],
       },
       {
@@ -486,6 +496,7 @@ export const ME_GUIDES: Record<string, PageGuide> = {
     tips: [
       "Payroll reads attendance only from locked periods.",
       "A changed late-mark rule applies to the current month at once; earlier months stay as they were, and locked days are never changed.",
+      "An admin who has a manager cannot add themselves to People who don't punch in and out; another admin does it.",
     ],
   },
 

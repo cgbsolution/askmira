@@ -176,7 +176,7 @@ export function AttendanceRulesCard() {
                 }
                 hint={
                   absentReport === ON
-                    ? "Each morning, anyone with absent or missed-punch days not yet regularised (and no leave applied) gets one email listing them — when a new day appears, otherwise once a week. Covers this month and last month until it is locked."
+                    ? "Each morning, anyone with absent or missed-punch days not yet regularised (and no leave applied) gets one email listing them — when a new day appears, otherwise once a week. Covers this month and last month until it is locked. People listed below as not punching are never emailed."
                     : "Nobody is emailed about their absent or missed-punch days."
                 }
               >

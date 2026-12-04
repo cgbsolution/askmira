@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AssignmentsTab } from "./AssignmentsTab";
 import { AttendanceRulesCard } from "./AttendanceRulesCard";
 import { ImportPunchesTab } from "./ImportPunchesTab";
+import { NoPunchPeopleCard } from "./NoPunchPeopleCard";
 import { PeriodsTab } from "./PeriodsTab";
 import { ProjectShiftsCard } from "./ProjectShiftsCard";
 import { RostersTab } from "./RostersTab";
@@ -25,7 +26,7 @@ export function ShiftsAdmin() {
           <TabsTrigger value="shifts">Shifts</TabsTrigger>
           <TabsTrigger value="rosters">Rosters</TabsTrigger>
           <TabsTrigger value="assignments">Assignments</TabsTrigger>
-          <TabsTrigger value="rules">Late marks &amp; corrections</TabsTrigger>
+          <TabsTrigger value="rules">Rules &amp; no-punch people</TabsTrigger>
           <TabsTrigger value="periods">Periods &amp; payroll lock</TabsTrigger>
           <TabsTrigger value="import">Import punches</TabsTrigger>
           <TabsTrigger value="locations">Punch location &amp; work locations</TabsTrigger>
@@ -44,7 +45,10 @@ export function ShiftsAdmin() {
         </div>
       </TabsContent>
       <TabsContent value="rules" className="mt-4">
-        <AttendanceRulesCard />
+        <div className="flex flex-col gap-6">
+          <AttendanceRulesCard />
+          <NoPunchPeopleCard />
+        </div>
       </TabsContent>
       <TabsContent value="periods" className="mt-4">
         <PeriodsTab />
