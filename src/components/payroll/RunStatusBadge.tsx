@@ -1,7 +1,7 @@
 import { FileSpreadsheet, Lock } from "lucide-react";
 import React from "react";
 
-import { isRunLocked, RUN_STATUS } from "@/components/payroll/labels";
+import { importSource, isRunLocked, RUN_STATUS } from "@/components/payroll/labels";
 import { Badge } from "@/components/ui/badge";
 import type { RunStatus } from "@/lib/types/payroll";
 
@@ -20,20 +20,24 @@ export function RunStatusBadge({ status }: { status: RunStatus }) {
  * reads its figures as something AskMiraa computed.
  */
 export function ImportedBadge({
-  children = "Imported · factoHR",
+  system,
+  children,
   className,
 }: {
+  /** The payroll it was paid on, from the run's or payslip's import summary. */
+  system?: string | null;
   children?: React.ReactNode;
   className?: string;
 }) {
+  const source = importSource(system);
   return (
     <Badge
       variant="outline"
       className={className}
-      title="Imported from the factoHR salary register as paid there; never recomputed"
+      title={`Imported from ${source.register} as paid there; never recomputed`}
     >
       <FileSpreadsheet aria-hidden />
-      {children}
+      {children ?? `Imported · ${source.name}`}
     </Badge>
   );
 }

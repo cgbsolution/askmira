@@ -7,7 +7,7 @@ import React from "react";
 
 import { ErrorState } from "@/components/common/ErrorState";
 import { PageShell } from "@/components/common/PageShell";
-import { isImported } from "@/components/payroll/labels";
+import { importSource, isImported } from "@/components/payroll/labels";
 import { PayslipPasswordHint } from "@/components/payroll/PayslipProtection";
 import { PayslipViews } from "@/components/payroll/PayslipViews";
 import { DownloadButton } from "@/components/payroll-ops/shared";
@@ -28,7 +28,7 @@ export default function MyPayslipPage() {
       title="Payslip"
       description={
         isImported(data)
-          ? "Every line on your payslip, as paid on your previous payroll (factoHR)."
+          ? `Every line on your payslip, as paid on your previous payroll (${importSource(data?.import_summary?.system).name}).`
           : "Every line on your payslip, and how it was worked out."
       }
       actions={

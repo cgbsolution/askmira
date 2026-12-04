@@ -44,8 +44,9 @@ export function isRunDeletable(status: RunStatus): boolean {
 }
 
 /**
- * A run or payslip imported as paid on the previous payroll (factoHR): its
- * figures are the register's, never recomputed, published, paid or posted again.
+ * A run or payslip imported as paid on the previous payroll (factoHR, or a
+ * company's own payroll sheets): its figures are the register's, never
+ * recomputed, published, paid or posted again.
  */
 export function isImported(item: { origin?: PayrollOrigin | null } | null | undefined): boolean {
   return item?.origin === "imported";
@@ -54,9 +55,27 @@ export function isImported(item: { origin?: PayrollOrigin | null } | null | unde
 /** The provider of the input lines that carry an imported register's own differences. */
 export const REGISTER_PROVIDER = "factohr_register";
 
+/**
+ * The payroll an imported run or payslip was paid on, as the import named it
+ * ("factoHR", "ArtBox payroll sheets"), with the phrases the screens use.
+ */
+export function importSource(system?: string | null) {
+  const name = system?.trim() || "factoHR";
+  // factoHR is a payroll product; anything else is a company's own spreadsheets.
+  const product = name === "factoHR";
+  return {
+    name,
+    /** "as paid on factoHR" / "as paid in the ArtBox payroll sheets" */
+    paidOn: product ? `on ${name}` : `in the ${name}`,
+    /** "the factoHR salary register" / "the ArtBox payroll sheets" */
+    register: product ? `the ${name} salary register` : `the ${name}`,
+  };
+}
+
 /** What an imported payslip says instead of an income-tax working. */
-export const IMPORTED_TDS_NOTE =
-  "TDS as deducted on factoHR (imported). No income-tax working was imported.";
+export function importedTdsNote(system?: string | null): string {
+  return `TDS as deducted ${importSource(system).paidOn} (imported). No income-tax working was imported.`;
+}
 
 /** "Row 12" / "Rows 12, 13" of a register, as written in the spreadsheet. */
 export function registerRowsLabel(rows: readonly number[] | null | undefined): string {

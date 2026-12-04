@@ -6,7 +6,8 @@ import { DataTable } from "@/components/common/data-table/DataTable";
 import { Money } from "@/components/common/Money";
 import {
   COMPONENT_TYPE_LABEL,
-  IMPORTED_TDS_NOTE,
+  importedTdsNote,
+  importSource,
   isImported,
   isZero,
   periodLabel,
@@ -240,7 +241,8 @@ export function PayslipTrace({ payslip }: { payslip: Payslip }) {
   const ruleSetById = new Map(payslip.rule_sets.map((rs) => [rs.id, rs]));
   const imported = isImported(payslip);
   const tds = payslip.tds_working;
-  const tdsNote = imported ? IMPORTED_TDS_NOTE : payslip.tds_note;
+  const from = importSource(payslip.import_summary?.system);
+  const tdsNote = imported ? importedTdsNote(payslip.import_summary?.system) : payslip.tds_note;
   const registerLines = payslip.input_lines.filter((line) => line.provider === REGISTER_PROVIDER);
   const moduleLines = payslip.input_lines.filter((line) => line.provider !== REGISTER_PROVIDER);
   const source = payslip.import_summary;
@@ -278,15 +280,15 @@ export function PayslipTrace({ payslip }: { payslip: Payslip }) {
             {payslip.payment_date ? ` · paid on ${formatDay(payslip.payment_date, true)}` : ""}
           </CardDescription>
           {imported && (
-            <ImportedBadge className="whitespace-normal text-left">
-              Imported from factoHR — figures as paid there
+            <ImportedBadge system={from.name} className="whitespace-normal text-left">
+              Imported from {from.name} — figures as paid there
             </ImportedBadge>
           )}
         </CardHeader>
         {imported && source && (
           <CardContent>
             <p className="text-sm text-muted-foreground">
-              From the factoHR salary register: {source.file}
+              From {from.register}: {source.file}
               {source.sheet ? ` · sheet ${source.sheet}` : ""}
               {source.rows?.length ? ` · ${registerRowsLabel(source.rows).toLowerCase()}` : ""}
               {source.status ? ` · status “${source.status}”` : ""}
@@ -350,7 +352,7 @@ export function PayslipTrace({ payslip }: { payslip: Payslip }) {
         title="Salary and statutory lines"
         description={
           imported
-            ? "Each line as paid on factoHR, with the register row it came from. No AskMiraa rule worked it out."
+            ? `Each line as paid ${from.paidOn}, with the row it came from. No AskMiraa rule worked it out.`
             : "Each line says how it was worked out and which approved rule version it used."
         }
         columns={TRACE_COLUMNS}
@@ -363,7 +365,7 @@ export function PayslipTrace({ payslip }: { payslip: Payslip }) {
           variant="plain"
           tier="tier1"
           title="From the register"
-          description="Differences the factoHR register carried, kept as they were so the payslip adds up to what was paid: a net salary set by hand, the adjustment to the bank transfer, and rounding."
+          description={`Differences ${from.register} carried, kept as they were so the payslip adds up to what was paid: a net salary set by hand, the adjustment to the bank transfer, and rounding.`}
           columns={REGISTER_COLUMNS}
           data={registerLines}
           getRowId={(line, index) => `${line.code}-${index}`}
@@ -480,7 +482,7 @@ export function PayslipTrace({ payslip }: { payslip: Payslip }) {
           ) : (
             <p className="text-sm text-muted-foreground">
               {imported
-                ? "The TDS line is what factoHR deducted. Its projection for the year was not part of the register."
+                ? `The TDS line is what was deducted ${from.paidOn}. Its projection for the year was not part of the register.`
                 : "No projection is stored for this payslip."}
             </p>
           )}

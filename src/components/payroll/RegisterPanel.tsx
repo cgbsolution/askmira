@@ -7,7 +7,7 @@ import React, { useMemo } from "react";
 
 import { DataTable } from "@/components/common/data-table/DataTable";
 import { Money } from "@/components/common/Money";
-import { isImported, isZero } from "@/components/payroll/labels";
+import { importSource, isImported, isZero } from "@/components/payroll/labels";
 import { RegisterDownloadMenu } from "@/components/payroll/RegisterDownloadMenu";
 import { Badge } from "@/components/ui/badge";
 import { useApiQuery } from "@/hooks/useApiQuery";
@@ -33,7 +33,6 @@ const MONEY_COLUMNS: { key: MoneyKey; label: string }[] = [
 /** Shown only when a row has one, so the deduction columns still add up when someone pays VPF. */
 const ONLY_WHEN_USED: ReadonlySet<MoneyKey> = new Set(["vpf"]);
 
-const REGISTER_TEXT_HINT = "As written in the factoHR register; not matched to an AskMiraa project";
 
 /**
  * The project shown for a row. An imported payslip whose register account was
@@ -54,6 +53,8 @@ export function RegisterPanel({ runId, version }: { runId: string; version: numb
   );
   const rows = data?.rows ?? [];
   const imported = isImported(data?.run);
+  const source = importSource(data?.run?.import_summary?.system);
+  const registerTextHint = `As written in ${source.register}; not matched to an AskMiraa project`;
   const moneyColumns = MONEY_COLUMNS.filter(
     (column) => !ONLY_WHEN_USED.has(column.key) || rows.some((row) => !isZero(String(row[column.key]))),
   );
@@ -92,7 +93,7 @@ export function RegisterPanel({ runId, version }: { runId: string; version: numb
       cell: ({ row }) => {
         const project = projectOf(row.original, imported);
         return project.fromRegister ? (
-          <span className="italic" title={REGISTER_TEXT_HINT}>
+          <span className="italic" title={registerTextHint}>
             {project.label}
           </span>
         ) : (
@@ -132,7 +133,7 @@ export function RegisterPanel({ runId, version }: { runId: string; version: numb
       title="Register"
       description={
         imported
-          ? "Every payslip on this run, as paid on factoHR. A project in italics is the register's own client text. The download is recorded in the audit log."
+          ? `Every payslip on this run, as paid ${source.paidOn}. A project in italics is the register's own client text. The download is recorded in the audit log.`
           : "Every payslip on this run. The download is recorded in the audit log."
       }
       columns={columns}

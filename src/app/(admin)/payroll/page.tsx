@@ -21,6 +21,7 @@ import { CreateRunDialog } from "@/components/payroll/CreateRunDialog";
 import { DeleteRunDialog } from "@/components/payroll/DeleteRunDialog";
 import { PayslipProtectionSwitch } from "@/components/payroll/PayslipProtection";
 import {
+  importSource,
   isImported,
   isRunDeletable,
   isRunLocked,
@@ -107,7 +108,7 @@ function RunRowMenu({ run, onDelete }: { run: PayrollRun; onDelete: (run: Payrol
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
               {isImported(run)
-                ? "Imported from factoHR as paid: locked, never recomputed, published or paid again."
+                ? `Imported from ${importSource(run.import_summary?.system).name} as paid: locked, never recomputed, published or paid again.`
                 : "Locked: it cannot be deleted. A correction is an arrears or off-cycle run."}
             </DropdownMenuLabel>
           </>
@@ -146,12 +147,14 @@ const runColumns = (onDelete: (run: PayrollRun) => void): ColumnDef<PayrollRun>[
     header: "Status",
     meta: {
       text: (run) =>
-        `${RUN_STATUS[run.status]?.label ?? run.status}${isImported(run) ? " · Imported · factoHR" : ""}`,
+        `${RUN_STATUS[run.status]?.label ?? run.status}${
+          isImported(run) ? ` · Imported · ${importSource(run.import_summary?.system).name}` : ""
+        }`,
     },
     cell: ({ row }) => (
       <div className="flex flex-wrap items-center gap-1">
         <RunStatusBadge status={row.original.status} />
-        {isImported(row.original) && <ImportedBadge />}
+        {isImported(row.original) && <ImportedBadge system={row.original.import_summary?.system} />}
       </div>
     ),
   },

@@ -12,6 +12,7 @@ import { JournalExportMenu } from "@/components/payroll/accounting/JournalExport
 import { InputSourcesPanel } from "@/components/payroll/InputSourcesPanel";
 import {
   formatMoment,
+  importSource,
   isImported,
   isRunLocked,
   periodLabel,
@@ -61,7 +62,8 @@ function LockNotice({ run }: { run: PayrollRun }) {
       <p className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-sm text-foreground">
         <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
         <span>
-          {importedAndLocked(run)}. These are the figures as paid on factoHR, read from{" "}
+          {importedAndLocked(run)}. These are the figures as paid{" "}
+          {importSource(run.import_summary?.system).paidOn}, read from{" "}
           {importedFiles(run)}. AskMiraa never recomputes them, and the run cannot be published,
           paid or posted to the books again.
         </span>
@@ -203,7 +205,7 @@ export default function PayrollRunPage() {
       title={`${periodLabel(run.period_year, run.period_month)} payroll`}
       description={
         imported
-          ? `${RUN_TYPE[run.run_type]} run · ${run.legal_entity_name ?? "legal entity"} · Imported from factoHR — ${importedFiles(run)} — figures as paid there, never recomputed`
+          ? `${RUN_TYPE[run.run_type]} run · ${run.legal_entity_name ?? "legal entity"} · Imported from ${importSource(run.import_summary?.system).name} — ${importedFiles(run)} — figures as paid there, never recomputed`
           : `${RUN_TYPE[run.run_type]} run · ${run.legal_entity_name ?? "legal entity"} · rules resolved as of ${formatDay(run.effective_date, true)}`
       }
       actions={back}
@@ -214,7 +216,7 @@ export default function PayrollRunPage() {
             {/* Top-aligned with the buttons: a hint under them must not push the row apart. */}
             <div className="flex flex-wrap items-center gap-1 pt-2">
               <RunStatusBadge status={run.status} />
-              {imported && <ImportedBadge />}
+              {imported && <ImportedBadge system={run.import_summary?.system} />}
             </div>
             <div className="flex flex-wrap items-start justify-end gap-2">
               <RegisterDownloadMenu run={run} />
@@ -241,14 +243,17 @@ export default function PayrollRunPage() {
           </div>
           {imported ? (
             // The import time is not when the month was computed, approved or paid:
-            // factoHR did that, and its dates were not imported.
+            // the previous payroll did that, and its dates were not imported.
             <ul className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2">
               <li>{importedAndLocked(run)}</li>
               <li className="flex items-start gap-1">
                 <FileSpreadsheet className="mt-px size-3.5 shrink-0" aria-hidden />
                 <span>From: {importedFiles(run)}</span>
               </li>
-              <li>Computed, approved and paid on factoHR; its dates were not imported.</li>
+              <li>
+                Computed, approved and paid outside AskMiraa ({importSource(run.import_summary?.system).name}); its
+                dates were not imported.
+              </li>
               <li>
                 {run.published_at
                   ? "Payslips published to employees with the import."

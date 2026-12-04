@@ -36,7 +36,7 @@ export function RunActions({
   const period = periodLabel(run.period_year, run.period_month);
   const noSalary = run.input_notices.filter((notice) => notice.key === "no_salary").length;
 
-  // A month imported from factoHR was computed, approved and paid there: no
+  // A month imported from another payroll was computed, approved and paid there: no
   // lifecycle step applies to it (the API refuses each one too).
   const imported = isImported(run);
   const canCompute = !imported && ["draft", "pending_review", "failed"].includes(run.status);

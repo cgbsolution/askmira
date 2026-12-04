@@ -7,7 +7,7 @@ import React from "react";
 
 import { ErrorState } from "@/components/common/ErrorState";
 import { PageShell } from "@/components/common/PageShell";
-import { isImported } from "@/components/payroll/labels";
+import { importSource, isImported } from "@/components/payroll/labels";
 import { PayslipViews } from "@/components/payroll/PayslipViews";
 import { DownloadButton } from "@/components/payroll-ops/shared";
 import { RunStatusBadge } from "@/components/payroll/RunStatusBadge";
@@ -29,7 +29,7 @@ export default function RunPayslipPage() {
       title="Payslip"
       description={
         isImported(data)
-          ? "Every line as paid on factoHR, with the register row it came from."
+          ? `Every line as paid ${importSource(data?.import_summary?.system).paidOn}, with the row it came from.`
           : "Every line, the rule version behind it, and the income tax working."
       }
       actions={

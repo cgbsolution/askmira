@@ -70,7 +70,8 @@ export type PayrollOrigin = "computed" | "imported";
 
 /** Where an imported run came from. Null on a run AskMiraa computed. */
 export interface RunImportSummary {
-  system: "factoHR";
+  /** The payroll it was paid on: "factoHR", "ArtBox payroll sheets". */
+  system: string;
   /** The register file name(s) the month was read from. */
   files: string[];
   imported_at: string;
@@ -79,7 +80,7 @@ export interface RunImportSummary {
 
 /** The register row(s) an imported payslip was read from. Null on a computed payslip. */
 export interface PayslipImportSummary {
-  system: "factoHR";
+  system: string;
   file: string;
   sheet: string;
   /** Spreadsheet row numbers; more than one when the register had several rows for the person. */

@@ -9,7 +9,7 @@ import { DataTable } from "@/components/common/data-table/DataTable";
 import { Money } from "@/components/common/Money";
 import { PageShell } from "@/components/common/PageShell";
 import { SalaryHistoryList } from "@/components/pay/SalaryHistoryList";
-import { isImported, periodLabel, RUN_TYPE } from "@/components/payroll/labels";
+import { importSource, isImported, periodLabel, RUN_TYPE } from "@/components/payroll/labels";
 import { ImportedBadge } from "@/components/payroll/RunStatusBadge";
 import { DownloadButton } from "@/components/payroll-ops/shared";
 import { useAuth } from "@/context/AuthContext";
@@ -60,13 +60,20 @@ const PAYSLIP_COLUMNS: ColumnDef<PayslipSummary>[] = [
   {
     accessorKey: "published_at",
     header: "Published",
-    // An imported month was paid on factoHR; the date it was imported is not when you got it.
+    // An imported month was paid on the previous payroll; the date it was imported is not when you got it.
     meta: {
       cellClassName: "text-sm text-muted-foreground",
-      text: (slip) => (isImported(slip) ? "From factoHR" : formatDate(slip.published_at)),
+      text: (slip) =>
+        isImported(slip) ? `From ${importSource(slip.import_summary?.system).name}` : formatDate(slip.published_at),
     },
     cell: ({ row }) =>
-      isImported(row.original) ? <ImportedBadge>From factoHR</ImportedBadge> : formatDate(row.original.published_at),
+      isImported(row.original) ? (
+        <ImportedBadge system={row.original.import_summary?.system}>
+          From {importSource(row.original.import_summary?.system).name}
+        </ImportedBadge>
+      ) : (
+        formatDate(row.original.published_at)
+      ),
   },
   {
     id: "actions",
