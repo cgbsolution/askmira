@@ -196,6 +196,8 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
           "Type CTC TOTAL as the whole CTC, fixed salary plus incentive (for example 16,00,000 a year).",
           "Under Variable earning, type SALES INCENTIVE with Pay Basis Yearly (for example 4,00,000). Then press Calculate: the structure splits only the fixed part, CTC TOTAL less the incentive.",
           "The incentive counts in CTC TOTAL only. It is not in monthly gross, take home or the payslip; the card shows the fixed CTC a month and the incentive a year.",
+          "Payroll runs on the fixed salary only. The salary register's Monthly CTC and Earned CTC are the fixed CTC, and the payslip shows the incentive as paid when earned.",
+          "An increment or a promotion keeps the incentive as it was: the new CTC less the incentive becomes the new fixed salary. To change the incentive, edit the revision here.",
           "When the incentive is earned, pay it through Payroll → Adjustments (category Incentive).",
         ],
       },

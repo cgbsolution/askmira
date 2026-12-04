@@ -313,9 +313,17 @@ export function PayslipTrace({ payslip }: { payslip: Payslip }) {
             {payslip.salary && (
               <>
                 {" "}
-                · CTC <Money value={payslip.salary.ctc_annual} /> on{" "}
+                · {payslip.salary.sales_incentive_annual ? "Fixed CTC" : "CTC"}{" "}
+                <Money value={payslip.salary.fixed_ctc_annual} /> on{" "}
                 {payslip.salary.structure_name ?? "a salary structure"} from{" "}
                 {formatDay(payslip.salary.effective_from, true)}
+                {payslip.salary.sales_incentive_annual && (
+                  <>
+                    {" "}
+                    · Sales incentive <Money value={payslip.salary.sales_incentive_annual} /> a
+                    year, paid when earned through Adjustments, not by this run
+                  </>
+                )}
               </>
             )}
           </p>

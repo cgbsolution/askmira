@@ -314,7 +314,16 @@ export interface Payslip {
   tds_working: TdsWorking | null;
   tds_note: string;
   rule_sets: RuleSetUsed[];
-  salary: { id: string; structure_name: string | null; ctc_annual: string; effective_from: string } | null;
+  salary: {
+    id: string;
+    structure_name: string | null;
+    ctc_annual: string;
+    /** The CTC less the sales incentive: what payroll pays from. */
+    fixed_ctc_annual: string;
+    /** In the CTC, paid when earned through Adjustments, never by the run. */
+    sales_incentive_annual: string | null;
+    effective_from: string;
+  } | null;
 }
 
 export interface PayslipSummary {
