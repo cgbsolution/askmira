@@ -242,6 +242,15 @@ export const ME_GUIDES: Record<string, PageGuide> = {
         ],
       },
       {
+        title: "Add a holiday for a day already over",
+        roles: [...HR],
+        steps: [
+          "Press Add holiday and pick the past date. Days locked for payroll, or in a month whose payroll is approved, are greyed out.",
+          "When you save, attendance for that day is worked out again for everyone the holiday covers, so the next payroll pays it as a holiday.",
+          "Editing or removing a past holiday works the same way. A locked holiday shows a lock instead of its actions: unlock the period under Attendance → Periods & payroll lock first.",
+        ],
+      },
+      {
         title: "Choose a project's holidays, by state too",
         roles: [...HR],
         steps: [

@@ -236,20 +236,24 @@ export function AttendanceRequestDialog({
             </Alert>
           )}
 
-          <FormField htmlFor="req-kind" label="Request type" hint={KIND_HINTS[kind]}>
-            <Select value={kind} onValueChange={(value) => setKind(value as RegularisationKind)}>
-              <SelectTrigger id="req-kind" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {(Object.keys(KIND_LABELS) as RegularisationKind[]).map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {KIND_LABELS[option]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FormField>
+          {/* HR picks what to do on the day panel (Full day, Half day, Absent,
+              Leave, Add missed punch); only a request is a choice of type. */}
+          {!direct && (
+            <FormField htmlFor="req-kind" label="Request type" hint={KIND_HINTS[kind]}>
+              <Select value={kind} onValueChange={(value) => setKind(value as RegularisationKind)}>
+                <SelectTrigger id="req-kind" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(KIND_LABELS) as RegularisationKind[]).map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {KIND_LABELS[option]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormField>
+          )}
 
           <div className={isAdvance ? "grid grid-cols-2 gap-3" : "grid gap-3"}>
             <FormField htmlFor="req-date" label={isAdvance ? "From" : "Date"}>

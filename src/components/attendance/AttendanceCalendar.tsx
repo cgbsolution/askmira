@@ -14,6 +14,7 @@ import {
   ListChecks,
   Lock,
   PencilLine,
+  Plane,
   UserX,
 } from "lucide-react";
 import React, { useEffect, useMemo, useState } from "react";
@@ -54,6 +55,7 @@ import { KIND_LABELS } from "./AttendanceRequestDialog";
 import { AttendanceMap } from "./AttendanceMap";
 import { PunchLocation } from "./location";
 import { MarkDaysPanel } from "./MarkDaysPanel";
+import { MarkLeaveDialog } from "./MarkLeaveDialog";
 import { PunchPhoto } from "./PunchPhoto";
 import {
   formatClock,
@@ -214,6 +216,7 @@ function CorrectionBadge({ day }: { day: AttendanceDay }) {
  */
 export function AttendanceCalendar({
   employeeId,
+  employeeName,
   title = "My attendance",
   version = 0,
   regularisations = [],
@@ -222,6 +225,8 @@ export function AttendanceCalendar({
   onMarked,
 }: {
   employeeId?: string;
+  /** Whose month it is, when it is somebody else's; names the Mark leave dialog. */
+  employeeName?: string;
   title?: string;
   version?: number;
   /** The signed-in person's own requests. HR looking at somebody else's calendar: loaded here. */
@@ -242,6 +247,8 @@ export function AttendanceCalendar({
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<string[]>([]);
   const pickedSet = useMemo(() => new Set(picked), [picked]);
+  // HR marking the selected day as leave.
+  const [leaveDay, setLeaveDay] = useState<string | null>(null);
   const { from, to } = monthBounds(month.getFullYear(), month.getMonth());
   const query = employeeId ? `&employee_id=${encodeURIComponent(employeeId)}` : "";
   const { data, error, isLoading, reload } = useApiQuery<MyAttendancePeriod>(
@@ -583,6 +590,7 @@ export function AttendanceCalendar({
                   isLocked={data.is_locked}
                   onRequest={onRequest}
                   canMark={canMark}
+                  onMarkLeave={() => setLeaveDay(selected)}
                 />
                 )}
               </CardContent>
@@ -598,6 +606,21 @@ export function AttendanceCalendar({
               />
             </TabsContent>
           </Tabs>
+          {canMark && onRequest && (
+            <MarkLeaveDialog
+              open={leaveDay !== null}
+              onOpenChange={(open) => !open && setLeaveDay(null)}
+              date={leaveDay ?? selected}
+              employeeId={employeeId}
+              employeeName={employeeName}
+              isLocked={data.is_locked}
+              onMarked={() => {
+                reload();
+                reloadTheirRequests();
+                onMarked?.();
+              }}
+            />
+          )}
         </>
       ) : null}
     </Card>
@@ -638,6 +661,7 @@ function DayDetail({
   isLocked,
   onRequest,
   canMark,
+  onMarkLeave,
 }: {
   iso: string;
   info: CellInfo;
@@ -647,6 +671,8 @@ function DayDetail({
   isLocked: boolean;
   onRequest?: OnRequest;
   canMark: boolean;
+  /** HR: open Mark leave for this day. */
+  onMarkLeave: () => void;
 }) {
   const query = employeeId ? `&employee_id=${encodeURIComponent(employeeId)}` : "";
   const hasHappened = iso <= today;
@@ -659,6 +685,14 @@ function DayDetail({
   const canCorrect = hasHappened && info.kind !== "before_joining";
   // A waiting request stops a second request, never a change HR applies at once.
   const heldByRequest = Boolean(info.pending) && !canMark;
+  // Leave is for a working day with no leave on it yet, past or ahead.
+  const offDay = info.kind === "holiday" || info.kind === "week_off";
+  const onLeave = info.kind === "on_leave" || info.leave?.status === "approved";
+  const leaveBlocked = offDay
+    ? "A week off or holiday is not a leave day."
+    : onLeave
+      ? "Already on approved leave. Cancel it under Leave → Requests to change it."
+      : null;
 
   return (
     <div className="flex flex-col gap-4 rounded-lg border border-border p-4">
@@ -817,39 +851,62 @@ function DayDetail({
         </>
       )}
 
-      {onRequest && canMark && canCorrect && (
+      {onRequest && canMark && info.kind !== "before_joining" && (
         <>
           <Separator />
           <div>
             <p className="mb-2 text-sm font-medium">Mark this day as</p>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  ["present", "Full day", CalendarCheck],
-                  ["half_day", "Half day", Clock],
-                  ["absent", "Absent", UserX],
-                ] as const
-              ).map(([status, label, Icon]) => (
-                <Button
-                  key={status}
-                  variant={row?.status === status ? "secondary" : "outline"}
-                  size="sm"
-                  className="px-2"
-                  onClick={() => onRequest("status_change", iso, row, isLocked, today, status)}
-                >
-                  <Icon /> {label}
-                </Button>
-              ))}
+            <div className="grid grid-cols-2 gap-2">
+              {canCorrect &&
+                (
+                  [
+                    ["present", "Full day", CalendarCheck],
+                    ["half_day", "Half day", Clock],
+                    ["absent", "Absent", UserX],
+                  ] as const
+                ).map(([status, label, Icon]) => (
+                  <Button
+                    key={status}
+                    variant={row?.status === status ? "secondary" : "outline"}
+                    size="sm"
+                    className="px-2"
+                    onClick={() => onRequest("status_change", iso, row, isLocked, today, status)}
+                  >
+                    <Icon /> {label}
+                  </Button>
+                ))}
+              <Button
+                variant={onLeave ? "secondary" : "outline"}
+                size="sm"
+                className="px-2"
+                disabled={leaveBlocked !== null}
+                onClick={onMarkLeave}
+              >
+                <Plane /> Leave
+              </Button>
             </div>
             <p className="mt-2 text-xs text-muted-foreground">
-              Applied at once, and the day shows as marked manually. If a correction is waiting for
-              this day, your mark replaces it and the employee is told.
+              {leaveBlocked && <>{leaveBlocked} </>}
+              {canCorrect
+                ? "Applied at once; Leave is taken from the leave balance. A correction waiting for this day is closed and the employee is told."
+                : "A day ahead can only be marked as leave, taken from the leave balance."}
             </p>
           </div>
         </>
       )}
 
-      {onRequest && info.kind !== "before_joining" && (
+      {onRequest && canMark && canCorrect && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="justify-start"
+          onClick={() => onRequest("missed_punch", iso, row, isLocked, today)}
+        >
+          <Fingerprint /> Add missed punch
+        </Button>
+      )}
+
+      {onRequest && !canMark && info.kind !== "before_joining" && (
         <>
           <Separator />
           <div className="grid gap-2">
@@ -862,7 +919,7 @@ function DayDetail({
                   disabled={heldByRequest}
                   onClick={() => onRequest("missed_punch", iso, row, isLocked, today)}
                 >
-                  <Fingerprint /> {canMark ? "Add missed punch" : "Missed punch"}
+                  <Fingerprint /> Missed punch
                 </Button>
                 <Button
                   variant="outline"
@@ -871,7 +928,7 @@ function DayDetail({
                   disabled={heldByRequest}
                   onClick={() => onRequest("status_change", iso, row, isLocked, today)}
                 >
-                  <PencilLine /> {canMark ? "Correct with times" : "Correct attendance"}
+                  <PencilLine /> Correct attendance
                 </Button>
               </>
             )}
@@ -895,9 +952,8 @@ function DayDetail({
             </Button>
             {info.pending && (
               <p className="text-xs text-muted-foreground">
-                {canMark
-                  ? "A request for this day is waiting for a decision. What you set here is applied at once and closes the request."
-                  : "A request for this day is waiting for a decision. Withdraw it below to ask for something different."}
+                A request for this day is waiting for a decision. Withdraw it below to ask for
+                something different.
               </p>
             )}
           </div>

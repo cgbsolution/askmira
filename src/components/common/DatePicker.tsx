@@ -25,6 +25,7 @@ export function DatePicker({
   placeholder = "Pick a date",
   min,
   max,
+  unavailable,
   disabled = false,
   invalid = false,
   required = false,
@@ -42,6 +43,8 @@ export function DatePicker({
   min?: string | null;
   /** Latest selectable ISO date. */
   max?: string | null;
+  /** Spans of ISO dates (both ends included) that cannot be chosen, such as a period locked for payroll. */
+  unavailable?: { from: string; to: string }[];
   disabled?: boolean;
   invalid?: boolean;
   required?: boolean;
@@ -57,9 +60,13 @@ export function DatePicker({
   const hidden = [
     ...(min ? [{ before: parseISODate(min) }] : []),
     ...(max ? [{ after: parseISODate(max) }] : []),
+    ...(unavailable ?? []).map((span) => ({ from: parseISODate(span.from), to: parseISODate(span.to) })),
   ];
   const today = todayISO();
-  const todayAllowed = (!min || today >= min.slice(0, 10)) && (!max || today <= max.slice(0, 10));
+  const todayAllowed =
+    (!min || today >= min.slice(0, 10)) &&
+    (!max || today <= max.slice(0, 10)) &&
+    !(unavailable ?? []).some((span) => today >= span.from && today <= span.to);
   const thisYear = new Date().getFullYear();
   const isInvalid = invalid || ariaInvalid === true || ariaInvalid === "true";
 

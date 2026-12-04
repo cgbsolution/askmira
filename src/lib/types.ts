@@ -238,6 +238,28 @@ export interface Holiday {
   applies_to_me: boolean;
   /** An optional holiday the viewer opted in to. */
   selected: boolean;
+  /**
+   * Its day is locked for payroll, or its month's payroll is approved: it can
+   * no longer be changed or removed. Worked out for HR only.
+   */
+  locked?: boolean;
+  /**
+   * After an add, edit or removal on a day already over: how many people's
+   * attendance for that day was worked out again. Null for a future day.
+   */
+  attendance_recomputed_for?: number | null;
+}
+
+/**
+ * A span a holiday can no longer be added to, moved into or removed from: an
+ * attendance period locked for payroll (every company, `legal_entity_id` null)
+ * or a month whose payroll is approved for one company.
+ */
+export interface HolidayLock {
+  start: string;
+  end: string;
+  legal_entity_id: string | null;
+  reason: string;
 }
 
 /** What copying holidays onto a project's calendar did. */

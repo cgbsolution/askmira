@@ -94,8 +94,9 @@ export const COMPANY_GUIDES: Record<string, PageGuide> = {
         title: "Mark someone's attendance",
         roles: [...HR],
         steps: [
-          "Open the Attendance tab, click the day and choose Missed punch, Correct attendance, On duty or Work from home.",
-          "Give the times or status and a reason, then Apply. It is applied at once, with no approval; a locked payroll period must be unlocked first.",
+          "Open the Attendance tab, click the day and under Mark this day as choose Full day, Half day, Absent or Leave, or press Add missed punch to enter a missing in or out time.",
+          "Give a reason (times are optional), then confirm. It is applied at once, with no approval; a locked payroll period must be unlocked first.",
+          "Leave is approved at once and taken from the person's leave balance; pick the leave type and full day or a half. A day with no balance cannot be marked as leave. A day ahead can only be marked as leave.",
           "If the employee has a correction waiting for that day, your change replaces it and they are told. You do not need to see or decide the request.",
           "Your own days work the same way only if you have no manager. With a manager, ask from Attendance → My attendance and your manager approves it.",
         ],

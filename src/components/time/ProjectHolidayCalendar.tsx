@@ -89,7 +89,7 @@ export function NoLocationNotice({ count }: { count: number }) {
     <Alert variant="warning">
       <AlertDescription>
         {count === 1 ? "1 person has" : `${count} people have`} no work location, so{" "}
-        {count === 1 ? "they get" : "none of them gets"} no state holidays. Set the work location on
+        they get no state holidays. Set the work location on
         {count === 1 ? " their profile" : " each profile"}.
       </AlertDescription>
     </Alert>

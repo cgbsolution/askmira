@@ -535,6 +535,7 @@ export function ProfileView({
           <TabsContent value="attendance" className="mt-4">
             <AttendanceCalendar
               employeeId={employee.id}
+              employeeName={name}
               title={`${name}'s attendance`}
               version={attendanceVersion}
               onRequest={

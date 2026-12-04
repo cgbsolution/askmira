@@ -5,6 +5,7 @@ import {
   CalendarPlus,
   Copy,
   Loader2,
+  Lock,
   MoreHorizontal,
   Pencil,
   Plus,
@@ -79,13 +80,14 @@ import type {
   AccrualRun,
   Holiday,
   HolidayCalendar,
+  HolidayLock,
   HolidayScope,
   LeavePolicy,
   LeaveSettings,
   LeaveType,
   YearEndRun,
 } from "@/lib/types";
-import { formatDay, formatDays, toISODate } from "@/lib/utils";
+import { formatDay, formatDays, parseISODate, toISODate } from "@/lib/utils";
 
 interface LocationOption {
   id: string;
@@ -102,6 +104,10 @@ interface EntityOption {
 
 /** A holiday for every legal entity of the workspace. */
 const ALL_ENTITIES = "__all_entities";
+
+/** What HR may still do with a holiday on a day already over. */
+const BACK_DATED_NOTE =
+  "A past day can still get a holiday, or lose one, until it is locked for payroll; its attendance is then worked out again.";
 
 const FREQUENCY_LABEL: Record<AccrualFrequency, string> = {
   monthly: "Monthly",
@@ -313,10 +319,19 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
       enableHiding: false,
       meta: { className: "w-12 text-right", text: false },
       cell: ({ row }) =>
-        // Past holidays are not edited: attendance and payroll may already reflect them.
+        // A day locked for payroll, or in a month whose payroll is approved, is
+        // final; any other holiday, a past one included, can still change.
+        row.original.locked ? (
+          <span
+            className="inline-flex size-8 items-center justify-center text-muted-foreground"
+            title="Locked for payroll: this day's attendance and pay are final."
+            aria-label={`${row.original.name} is locked for payroll`}
+          >
+            <Lock className="size-4" />
+          </span>
+        ) : (
         // On a project's calendar only its own are changed here; a company
         // holiday is changed on the company calendar, for everyone it covers.
-        row.original.holiday_date >= toISODate(new Date()) &&
         (!viewedProject || row.original.project_id === viewedProject.project_id) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -337,7 +352,7 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        ),
+        )),
     },
   ];
 
@@ -584,10 +599,10 @@ export function LeaveSetup({ onChanged, version }: { onChanged: () => void; vers
           viewedProject
             ? `What the people on ${viewedProject.name}${inState} get. Now: ${layersText(viewedProject).toLowerCase()}. Company holidays are changed on the company calendar.`
             : calendarFilter === COMPANY_CALENDAR
-              ? "The company calendar: everyone gets the national ones and their state's, unless their project has switched them off. Past ones stay as they are: attendance and payroll may already reflect them."
+              ? `The company calendar: everyone gets the national ones and their state's, unless their project has switched them off. ${BACK_DATED_NOTE}`
               : projectCalendars.length > 0
-                ? "The company calendar and each project's. National, state, single-office, one-company or one-project holidays, paid or unpaid. Past ones stay as they are: attendance and payroll may already reflect them."
-                : "National, state, single-office or one-company holidays, paid or unpaid. Past ones stay as they are: attendance and payroll may already reflect them."
+                ? `The company calendar and each project's. National, state, single-office, one-company or one-project holidays, paid or unpaid. ${BACK_DATED_NOTE}`
+                : `National, state, single-office or one-company holidays, paid or unpaid. ${BACK_DATED_NOTE}`
         }
         columns={holidayColumns}
         data={holidays}
@@ -1321,6 +1336,10 @@ function HolidayDialog({
   const [projectId, setProjectId] = useState(COMPANY_CALENDAR);
   const [paid, setPaid] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
+  // A double click lands before the button re-renders disabled: one save at a time.
+  const savingRef = useRef(false);
+  /** Days a holiday can no longer go on: locked for payroll, or payroll approved. */
+  const [locks, setLocks] = useState<HolidayLock[]>([]);
 
   const project =
     projectId === COMPANY_CALENDAR
@@ -1329,6 +1348,30 @@ function HolidayDialog({
   // A project's holiday is for its people, whichever company they are with;
   // its offices are the project's company's.
   const officeEntity = project ? (project.legal_entity_id ?? ALL_ENTITIES) : entityId;
+
+  // A past day is fine until it is final for payroll. An attendance lock holds
+  // every company; an approved payroll month holds its own company only, so a
+  // holiday for all companies cannot go into any company's approved month.
+  useEffect(() => {
+    if (!editing) return;
+    let live = true;
+    get<HolidayLock[]>("/leave/holiday-locks")
+      .then((rows) => live && setLocks(rows))
+      .catch(() => live && setLocks([]));
+    return () => {
+      live = false;
+    };
+  }, [editing]);
+  const closed = useMemo(
+    () =>
+      locks.filter(
+        (lock) =>
+          lock.legal_entity_id === null || officeEntity === ALL_ENTITIES || lock.legal_entity_id === officeEntity,
+      ),
+    [locks, officeEntity],
+  );
+  const closedOn = date ? closed.find((lock) => date >= lock.start && date <= lock.end) : undefined;
+  const isPast = Boolean(date) && date < toISODate(new Date());
 
   // Offices of the chosen company only: an office holiday cannot belong to another one.
   const offices = useMemo(
@@ -1368,10 +1411,21 @@ function HolidayDialog({
   const valid =
     name.trim() &&
     date &&
+    !closedOn &&
     (scope !== "state" || stateCode.length >= 2) &&
     (scope !== "location" || locationId);
 
+  /** What the save did to attendance, for the toast. */
+  const reworked = (saved: Holiday) =>
+    saved.attendance_recomputed_for == null
+      ? ""
+      : `. Attendance for ${formatDay(saved.holiday_date, true)} was worked out again for ${
+          saved.attendance_recomputed_for === 1 ? "1 person" : `${saved.attendance_recomputed_for} people`
+        }`;
+
   const save = async () => {
+    if (savingRef.current) return;
+    savingRef.current = true;
     setIsSaving(true);
     const calendar = {
       project_id: project?.project_id ?? null,
@@ -1380,7 +1434,7 @@ function HolidayDialog({
     const where = project ? ` to ${project.name}'s calendar` : "";
     try {
       if (existing) {
-        await patch(`/leave/holidays/${existing.id}`, {
+        const saved = await patch<Holiday>(`/leave/holidays/${existing.id}`, {
           name: name.trim(),
           holiday_date: date,
           scope,
@@ -1390,9 +1444,9 @@ function HolidayDialog({
           is_optional: optional,
           is_paid: paid,
         });
-        toast.success(`${name.trim()} saved`);
+        toast.success(`${name.trim()} saved${reworked(saved)}`);
       } else {
-        await post("/leave/holidays", {
+        const saved = await post<Holiday>("/leave/holidays", {
           name: name.trim(),
           holiday_date: date,
           state_code: scope === "state" ? stateCode : null,
@@ -1401,12 +1455,13 @@ function HolidayDialog({
           is_optional: optional,
           is_paid: paid,
         });
-        toast.success(`${name.trim()} added${where}`);
+        toast.success(`${name.trim()} added${where}${reworked(saved)}`);
       }
       onSaved();
     } catch (error) {
       toast.error(errorText(error, "Could not save the holiday."));
     } finally {
+      savingRef.current = false;
       setIsSaving(false);
     }
   };
@@ -1450,8 +1505,28 @@ function HolidayDialog({
             <Input id="holiday-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ugadi" />
           </FormField>
           <div className="grid grid-cols-2 gap-3">
-            <FormField htmlFor="holiday-date" label="Date">
-              <DatePicker id="holiday-date" value={date} min={toISODate(new Date())} onChange={setDate} />
+            <FormField
+              htmlFor="holiday-date"
+              label="Date"
+              error={
+                !closedOn
+                  ? null
+                  : closedOn.legal_entity_id
+                    ? `${closedOn.reason} (${parseISODate(closedOn.start).toLocaleDateString("en-IN", {
+                        month: "long",
+                        year: "numeric",
+                      })}), so that month's pay is final.`
+                    : `${formatDay(closedOn.start, true)} – ${formatDay(closedOn.end, true)} is locked for payroll. Unlock it under Attendance → Periods & payroll lock first.`
+              }
+              hint={isPast ? "A past day: attendance for it is worked out again when you save." : undefined}
+            >
+              <DatePicker
+                id="holiday-date"
+                value={date}
+                unavailable={closed.map((lock) => ({ from: lock.start, to: lock.end }))}
+                invalid={Boolean(closedOn)}
+                onChange={setDate}
+              />
             </FormField>
             <FormField htmlFor="holiday-scope" label="Applies to">
               <Select value={scope} onValueChange={(value) => setScope(value as HolidayScope)}>
