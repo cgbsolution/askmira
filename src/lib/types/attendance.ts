@@ -207,6 +207,8 @@ export interface MyAttendancePeriod {
   /** The workspace's local date. */
   today: string;
   date_of_joining: string | null;
+  /** Their last working day, once they have one; later days are not marked. */
+  date_of_exit: string | null;
   shift_today: ShiftBrief | null;
   shift_today_is_default: boolean;
   has_no_shift: boolean;

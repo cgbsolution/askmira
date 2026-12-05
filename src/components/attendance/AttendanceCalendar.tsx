@@ -74,7 +74,13 @@ type CellKind =
   | "today"
   | "upcoming"
   | "not_computed"
-  | "before_joining";
+  | "before_joining"
+  | "after_exit";
+
+/** Days outside the person's employment: nothing to show or mark. */
+function outsideEmployment(kind: CellKind): boolean {
+  return kind === "before_joining" || kind === "after_exit";
+}
 
 interface CellInfo {
   kind: CellKind;
@@ -151,6 +157,7 @@ const UNTAGGED_LABELS: Partial<Record<CellKind, string>> = {
   upcoming: "Working day",
   not_computed: "Not worked out yet",
   before_joining: "Before joining",
+  after_exit: "After exit",
 };
 
 const weekdayNarrow = new Intl.DateTimeFormat("en-IN", { weekday: "narrow" });
@@ -315,6 +322,9 @@ export function AttendanceCalendar({
     if (data?.date_of_joining && iso < data.date_of_joining) {
       return { ...base, kind: "before_joining", tag: null };
     }
+    if (data?.date_of_exit && iso > data.date_of_exit) {
+      return { ...base, kind: "after_exit", tag: null };
+    }
     if (holiday) return { ...base, kind: "holiday" };
     if (leave?.status === "approved") return { ...base, kind: "on_leave" };
     if (leave) return { ...base, kind: "leave_pending" };
@@ -351,7 +361,7 @@ export function AttendanceCalendar({
             "relative flex size-9 items-center justify-center rounded-full font-semibold tabular-nums transition-shadow sm:size-10 lg:size-11",
             style
               ? style.circle
-              : info.kind === "before_joining"
+              : outsideEmployment(info.kind)
                 ? "text-muted-foreground/50"
                 : "text-foreground group-hover/daybtn:bg-muted",
             style && "group-hover/daybtn:ring-2 group-hover/daybtn:ring-border",
@@ -395,6 +405,9 @@ export function AttendanceCalendar({
             <Badge variant="outline">
               <Lock /> Locked for payroll
             </Badge>
+          )}
+          {data?.date_of_exit && (
+            <Badge variant="muted">Last working day {formatDay(data.date_of_exit, true)}</Badge>
           )}
         </CardTitle>
         <CardDescription>
@@ -491,7 +504,11 @@ export function AttendanceCalendar({
                   {picking && (
                     <p className="mb-3 text-sm text-muted-foreground" aria-live="polite">
                       Click the days to mark; click again to leave one out. Days ahead of today cannot be
-                      marked.
+                      marked
+                      {data.date_of_exit
+                        ? `, nor days after the last working day (${formatDay(data.date_of_exit, true)})`
+                        : ""}
+                      .
                     </p>
                   )}
                   <Calendar
@@ -504,7 +521,9 @@ export function AttendanceCalendar({
                           disabled: (date: Date) => {
                             const iso = toISODate(date);
                             return (
-                              iso > today || Boolean(data.date_of_joining && iso < data.date_of_joining)
+                              iso > today ||
+                              Boolean(data.date_of_joining && iso < data.date_of_joining) ||
+                              Boolean(data.date_of_exit && iso > data.date_of_exit)
                             );
                           },
                         }
@@ -677,12 +696,12 @@ function DayDetail({
   const query = employeeId ? `&employee_id=${encodeURIComponent(employeeId)}` : "";
   const hasHappened = iso <= today;
   const punches = useApiQuery<Punch[]>(
-    hasHappened && info.kind !== "before_joining"
+    hasHappened && !outsideEmployment(info.kind)
       ? `/attendance/punches?from=${iso}&to=${iso}${query}`
       : null,
   );
   const row = info.row;
-  const canCorrect = hasHappened && info.kind !== "before_joining";
+  const canCorrect = hasHappened && !outsideEmployment(info.kind);
   // A waiting request stops a second request, never a change HR applies at once.
   const heldByRequest = Boolean(info.pending) && !canMark;
   // Leave is for a working day with no leave on it yet, past or ahead.
@@ -741,6 +760,13 @@ function DayDetail({
         </div>
       </div>
 
+      {info.kind === "after_exit" && (
+        <p className="text-sm text-muted-foreground">
+          This is after their last working day, so there is nothing to mark. If the exit date is
+          wrong, correct it on the profile first.
+        </p>
+      )}
+
       {(info.holiday || info.leave) && (
         <div className="space-y-0.5 text-sm text-muted-foreground">
           {info.holiday && (
@@ -796,7 +822,7 @@ function DayDetail({
         </div>
       )}
 
-      {hasHappened && info.kind !== "before_joining" && (
+      {hasHappened && !outsideEmployment(info.kind) && (
         <>
           <Separator />
           <div>
@@ -851,7 +877,7 @@ function DayDetail({
         </>
       )}
 
-      {onRequest && canMark && info.kind !== "before_joining" && (
+      {onRequest && canMark && !outsideEmployment(info.kind) && (
         <>
           <Separator />
           <div>
@@ -906,7 +932,7 @@ function DayDetail({
         </Button>
       )}
 
-      {onRequest && !canMark && info.kind !== "before_joining" && (
+      {onRequest && !canMark && !outsideEmployment(info.kind) && (
         <>
           <Separator />
           <div className="grid gap-2">
