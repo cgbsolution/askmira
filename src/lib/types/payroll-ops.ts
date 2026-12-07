@@ -641,9 +641,11 @@ export interface ReimbursementClaim {
   verification_note: string | null;
   verified_at: string | null;
   created_at: string;
-  /** Set once an approved payroll run has paid the claim. */
+  /** Set when a payroll run paid the claim (before claims moved to reimbursement runs). */
   paid_in_run_id?: string | null;
-  /** That run's pay month, "October 2026". */
+  /** Set once an approved reimbursement run has paid the claim. */
+  paid_in_reimbursement_run_id?: string | null;
+  /** That run's month, "October 2026". */
   paid_period?: string | null;
 }
 

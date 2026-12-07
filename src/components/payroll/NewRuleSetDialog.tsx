@@ -5,7 +5,7 @@ import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { FormField } from "@/components/common/FormField";
-import { apiMessage, RULE_TYPE_LABEL, STANDARD_PRORATION } from "@/components/payroll/labels";
+import { apiMessage, RULE_TYPE_LABEL, STANDARD_PF_CHARGES, STANDARD_PRORATION } from "@/components/payroll/labels";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -55,7 +55,10 @@ const TYPE_HINT: Partial<Record<RuleType, string>> = {
     "Months before this date are recomputed exactly as they were paid.",
   pf:
     "prorate_wage_ceiling: a part month caps PF at its share of wage_ceiling, never below " +
-    "statutory_wage_ceiling (or eps_wage_ceiling when that is not given).",
+    "statutory_wage_ceiling (or eps_wage_ceiling when that is not given). " +
+    `${STANDARD_PF_CHARGES.key}: the admin + EDLI charges on top of employer_rate, in %; ` +
+    `left out, payroll adds the standard ${STANDARD_PF_CHARGES.rate}% from 1 Nov 2026 (12% + 1% = 13%); ` +
+    "0 adds nothing. The PF return files employer_rate alone.",
 };
 
 /** The JSON object in the box, or null while it is not one. */

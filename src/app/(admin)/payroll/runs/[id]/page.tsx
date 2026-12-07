@@ -126,7 +126,7 @@ function NoSalaryNotice({ run }: { run: PayrollRun }) {
             <>
               To pay anyone not paid since: add their salary in {salaryMaster}, in force on or
               before {lastDay}, then open an off-cycle run for {period} with them in it. It pays
-              their whole month, with their loan EMI, claims and allowances for it.
+              their whole month, with their loan EMI and allowances for it.
             </>
           ) : (
             <>

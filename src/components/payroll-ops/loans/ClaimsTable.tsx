@@ -11,6 +11,13 @@ import { formatDay } from "@/lib/utils";
 
 import { CLAIM_STATUS_LABEL, ClaimStatusBadge, EmployeeCell } from "./common";
 
+/** Where an accepted claim was paid: a reimbursement run, or (before them) payroll. */
+function paidWhere(claim: ReimbursementClaim): string {
+  return claim.paid_in_reimbursement_run_id
+    ? `Paid in the ${claim.paid_period} reimbursement run`
+    : `Paid with ${claim.paid_period} payroll`;
+}
+
 const EMPLOYEE_COLUMN: ColumnDef<ReimbursementClaim> = {
   accessorKey: "employee_name",
   header: "Employee",
@@ -93,7 +100,7 @@ export function ClaimsTable({
         text: (claim) =>
           [
             CLAIM_STATUS_LABEL[claim.status],
-            claim.paid_period ? `Paid with ${claim.paid_period} payroll` : null,
+            claim.paid_period ? paidWhere(claim) : null,
             claim.verification_note,
           ]
             .filter(Boolean)
@@ -104,7 +111,7 @@ export function ClaimsTable({
           <ClaimStatusBadge status={row.original.status} />
           {row.original.paid_period && (
             <span className="mt-1 block text-xs text-muted-foreground">
-              Paid with {row.original.paid_period} payroll
+              {paidWhere(row.original)}
             </span>
           )}
           {row.original.verification_note && (

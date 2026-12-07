@@ -614,7 +614,7 @@ export const ME_GUIDES: Record<string, PageGuide> = {
       },
     ],
     tips: [
-      "What HR accepts is paid with your salary in the next payroll run.",
+      "What HR accepts is paid in the month's reimbursement run, apart from your salary: it is not on your payslip.",
       "These come from your salary structure; other business expenses are claimed under Expenses.",
     ],
     related: [{ label: "Loans & encashment", href: "/pay/loans" }],

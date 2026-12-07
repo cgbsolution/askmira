@@ -246,16 +246,24 @@ export function PayslipTrace({ payslip }: { payslip: Payslip }) {
   const registerLines = payslip.input_lines.filter((line) => line.provider === REGISTER_PROVIDER);
   const moduleLines = payslip.input_lines.filter((line) => line.provider !== REGISTER_PROVIDER);
   const source = payslip.import_summary;
+  // A structure's reimbursement components (fuel, phone…) are never paid by a
+  // payroll run: claims against them are paid in the month's reimbursement run.
+  // An imported month keeps them: the old system's register paid them then.
+  const hidesReimbursement = (line: Payslip["lines"][number]) =>
+    !imported && line.type === "reimbursement";
+  const reimbursementHidden = payslip.lines.some(hidesReimbursement);
   const traceLines: TraceLine[] = [
-    ...payslip.lines.map((line) => ({
-      key: line.code,
-      code: line.code,
-      name: line.name,
-      typeLabel: COMPONENT_TYPE_LABEL[line.type] ?? line.type,
-      basis: line.basis,
-      amount: line.amount,
-      rule: line.rule_set_id ? ruleSetById.get(line.rule_set_id) : undefined,
-    })),
+    ...payslip.lines
+      .filter((line) => !hidesReimbursement(line))
+      .map((line) => ({
+        key: line.code,
+        code: line.code,
+        name: line.name,
+        typeLabel: COMPONENT_TYPE_LABEL[line.type] ?? line.type,
+        basis: line.basis,
+        amount: line.amount,
+        rule: line.rule_set_id ? ruleSetById.get(line.rule_set_id) : undefined,
+      })),
     {
       key: "__income-tax",
       code: "TDS",
@@ -353,7 +361,11 @@ export function PayslipTrace({ payslip }: { payslip: Payslip }) {
         description={
           imported
             ? `Each line as paid ${from.paidOn}, with the row it came from. No AskMiraa rule worked it out.`
-            : "Each line says how it was worked out and which approved rule version it used."
+            : `Each line says how it was worked out and which approved rule version it used.${
+                reimbursementHidden
+                  ? " Reimbursement components are not here: claims against them are paid in the month's reimbursement run, apart from salary."
+                  : ""
+              }`
         }
         columns={TRACE_COLUMNS}
         data={traceLines}
@@ -377,7 +389,7 @@ export function PayslipTrace({ payslip }: { payslip: Payslip }) {
           variant="plain"
           tier="tier1"
           title="From other modules"
-          description="Loans, reimbursements, arrears, bonuses and recoveries, each with the record it came from."
+          description="Loans, arrears, bonuses and recoveries, each with the record it came from."
           columns={INPUT_COLUMNS}
           data={moduleLines}
           getRowId={(line, index) => `${line.code}-${index}`}

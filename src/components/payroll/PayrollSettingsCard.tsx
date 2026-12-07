@@ -14,11 +14,11 @@ import { ADMIN } from "@/lib/access";
 import type { PayrollSettings } from "@/lib/types/payroll";
 
 /**
- * Payroll setup → what a run pays besides salary. Today one switch: whether
- * approved Expense Genie claims are paid on the payslip. Off, the payslip, the
- * register and the bank file carry salary only and finance pays claims from
- * Expense Genie. An admin changes it; a run computed earlier keeps its claims
- * until it is recomputed.
+ * Payroll setup → what the reimbursement runs pay. Today one switch: whether
+ * approved Expense Genie claims are paid in AskMiraa's reimbursement runs. Off,
+ * finance pays them from Expense Genie. Claims are never paid with salary
+ * either way. An admin changes it; an open run picks it up when it is
+ * collected again.
  */
 export function PayrollSettingsCard() {
   const { data, error, isLoading, reload } = useApiQuery<PayrollSettings>("/payroll/settings");
@@ -33,8 +33,8 @@ export function PayrollSettingsCard() {
       await put<PayrollSettings>("/payroll/settings", { pay_expense_genie_claims: next });
       toast.success(
         next
-          ? "Approved Expense Genie claims will be paid with salary. Recompute an open run to include them."
-          : "Expense Genie claims will not be paid with salary. Recompute an open run to take them out.",
+          ? "Approved Expense Genie claims will be paid in reimbursement runs. Collect an open run again to include them."
+          : "Expense Genie claims will not be paid in AskMiraa. Collect an open reimbursement run again to take them out.",
       );
       reload();
     } catch (caught) {
@@ -46,8 +46,8 @@ export function PayrollSettingsCard() {
 
   return (
     <DataPanel
-      title="Paid with salary"
-      description="What a payroll run pays besides the salary itself."
+      title="Paid in reimbursement runs"
+      description="Claims are paid apart from salary, in the month's reimbursement run below the payroll runs."
       isLoading={isLoading}
       error={error?.detail}
       onRetry={reload}
@@ -56,11 +56,11 @@ export function PayrollSettingsCard() {
       {data && (
         <div className="flex items-center justify-between gap-4 p-6">
           <div className="grid gap-1">
-            <Label htmlFor="pay-expense-genie-claims">Pay approved Expense Genie claims with salary</Label>
+            <Label htmlFor="pay-expense-genie-claims">Pay approved Expense Genie claims in reimbursement runs</Label>
             <p className="text-sm text-muted-foreground">
               {data.pay_expense_genie_claims
-                ? "On: each run adds approved, unpaid claims to the payslip and the bank transfer, and marks them Paid in Expense Genie when the run is approved."
-                : "Off: payslips, the salary register and the bank file carry salary only. Finance pays approved claims from Expense Genie."}
+                ? "On: each reimbursement run collects approved, unpaid claims and marks them Paid in Expense Genie when the run is approved and locked."
+                : "Off: reimbursement runs leave Expense Genie claims out. Finance pays them from Expense Genie."}
               {!canChange && " Only an admin can change this."}
             </p>
           </div>

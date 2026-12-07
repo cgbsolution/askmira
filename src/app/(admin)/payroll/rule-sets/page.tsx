@@ -12,6 +12,7 @@ import {
   apiMessage,
   formatMoment,
   RULE_TYPE_LABEL,
+  STANDARD_PF_CHARGES,
   STANDARD_PRORATION,
 } from "@/components/payroll/labels";
 import { NewRuleSetDialog } from "@/components/payroll/NewRuleSetDialog";
@@ -51,6 +52,9 @@ export default function RuleSetsPage() {
   const selected = (data ?? []).find((row) => row.id === selectedId) ?? null;
   // With no pay pro-rating version of its own, the workspace is on the standard.
   const onStandardProration = !!data && !data.some((row) => row.rule_type === "proration");
+  // With no PF version naming its own charges, payroll adds the standard 1%.
+  const onStandardPfCharges =
+    !!data && !data.some((row) => row.rule_type === "pf" && STANDARD_PF_CHARGES.key in (row.rules ?? {}));
 
   const approve = async () => {
     if (!approving) return;
@@ -92,6 +96,20 @@ export default function RuleSetsPage() {
             their provisions and typed PF/ESIC their share for the days paid, whatever each salary
             saved, and rounds pro-rated pay as the salary structure rounds (usually whole rupees).
             Earlier months compute as they were paid. To change it, enter a Pay pro-rating version.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {onStandardPfCharges && (
+        <Alert>
+          <CalendarDays />
+          <AlertTitle>Employer PF: 13% with the admin and EDLI charges</AlertTitle>
+          <AlertDescription>
+            From {formatDay(STANDARD_PF_CHARGES.from, true)}, employer PF on payslips and the salary
+            register is the PF version&apos;s employer rate plus {STANDARD_PF_CHARGES.rate}% admin and
+            EDLI charges on the same PF wages: 12% + 1% = 13%, so ₹3,250 at a ₹25,000 ceiling. The PF
+            return (ECR) still files the 12% contribution alone. To change it, enter a PF version with{" "}
+            {STANDARD_PF_CHARGES.key} (0 adds nothing).
           </AlertDescription>
         </Alert>
       )}

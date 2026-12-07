@@ -247,7 +247,7 @@ function SettleDialog({
               <div className="rounded-md border border-border px-3 py-2.5 text-sm text-foreground">
                 <p className="font-medium">
                   <span className="tabular-nums">{formatMoney(result.payroll_refund.amount)}</span> is
-                  paid to the employee in the next payroll run.
+                  paid to the employee in the next reimbursement run, apart from salary.
                 </p>
                 <p className="mt-1 text-muted-foreground">{result.payroll_refund.note}</p>
               </div>

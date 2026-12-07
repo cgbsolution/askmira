@@ -29,6 +29,7 @@ import {
   RUN_STATUS,
   RUN_TYPE,
 } from "@/components/payroll/labels";
+import { ReimbursementRunsSection } from "@/components/payroll/reimbursement-runs/ReimbursementRunsSection";
 import { downloadRegister } from "@/components/payroll/RegisterDownloadMenu";
 import { ImportedBadge, RunStatusBadge } from "@/components/payroll/RunStatusBadge";
 import { Badge } from "@/components/ui/badge";
@@ -232,7 +233,7 @@ export default function PayrollRunsPage() {
   return (
     <PageShell
       title="Payroll runs"
-      description="Compute, check, approve & lock, then publish a month's pay. Nothing is locked without a second person's sign-off."
+      description="Compute, check, approve & lock, then publish a month's pay. Nothing is locked without a second person's sign-off. Reimbursements are paid in their own runs, below."
       actions={<CreateRunDialog onCreated={(run) => router.push(`/payroll/runs/${run.id}`)} />}
     >
       <PayslipProtectionSwitch />
@@ -292,6 +293,8 @@ export default function PayrollRunsPage() {
           },
         }}
       />
+      {/* Claims are paid on their own, never with salary: not in any run above. */}
+      <ReimbursementRunsSection />
     </PageShell>
   );
 }

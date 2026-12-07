@@ -346,7 +346,7 @@ export interface SettlementResult {
     reference: string | null;
     note: string;
   } | null;
-  /** A trip that cost more than its advance: the balance, paid in payroll. */
+  /** A trip that cost more than its advance: the balance, paid in the reimbursement run. */
   payroll_refund: {
     amount: string;
     reference: string | null;

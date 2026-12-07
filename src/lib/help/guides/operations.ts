@@ -4,7 +4,7 @@ import type { PageGuide } from "../index";
 export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
   "/payroll": {
     summary:
-      "Compute, check, approve & lock, then publish a month's pay. Nothing is locked without a second person's sign-off.",
+      "Compute, check, approve & lock, then publish a month's pay. Claims are paid apart from salary, in the reimbursement runs below. Nothing is locked without a second person's sign-off.",
     tasks: [
       {
         title: "Run payroll for a month",
@@ -27,13 +27,23 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
         title: "Download a month's payroll data",
         steps: [
           "Open the ⋯ menu on the run's row, or the Download button on the run.",
-          "Salary register (Excel) has one row per person with every wage type, deduction, net pay and employer cost; a second sheet lists claims, overtime, adjustments and recoveries.",
+          "Salary register (Excel) has one row per person with every wage type, deduction, net pay and employer cost; a second sheet lists overtime, adjustments, arrears and recoveries.",
+        ],
+      },
+      {
+        title: "Pay the month's claims (reimbursement run)",
+        steps: [
+          "Under Reimbursement runs, below the payroll runs, press New reimbursement run and choose the company and month.",
+          "Open it and press Collect claims. It reads every approved claim not yet paid: salary reimbursements (fuel, phone…), expense claims, Expense Genie claims, and trip balances over an advance.",
+          "Check who is paid what. A second admin presses Approve & lock; every claim on it is then recorded as paid by that run.",
+          "Download the reimbursement sheet (Excel) for the bank transfer, and press Mark paid once the money has gone.",
         ],
       },
     ],
     tips: [
       "Approve & lock is the lock: a locked run cannot be recomputed or deleted. A correction after that is an arrears or off-cycle run.",
       "The person who computes a run cannot also approve and lock it.",
+      "Claims are never on a payslip, in the salary register or in a payroll run's net pay: only a reimbursement run pays them.",
       "Statutory rates come from the approved rule set in force on the run's date.",
       "A month marked Imported (· factoHR, or · the payroll sheets it came from) was paid on your previous payroll and read from its register or sheet: its figures are as paid there, locked, and never recomputed, published or paid again.",
     ],
@@ -148,6 +158,37 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
     ],
   },
 
+  "/payroll/reimbursement-runs/[id]": {
+    summary:
+      "One reimbursement run: the month's approved claims for one company, paid apart from salary, with who is paid what and where.",
+    tasks: [
+      {
+        title: "Collect, check and lock",
+        steps: [
+          "Press Collect claims. Each source says what it found, and anything left out says why.",
+          "Collect again after a claim is approved, changed or settled; nothing is marked paid until the run is locked.",
+          "Someone other than whoever collected it presses Approve & lock. Every claim on it is then recorded as paid, so no other run or full and final settlement pays it again.",
+        ],
+      },
+      {
+        title: "Pay it",
+        steps: [
+          "Press Reimbursement sheet for the Excel: one row per person with their total and salary account, and every claim on a second sheet.",
+          "Once the money has gone, press Mark paid and give the payment date (from the 1st of the month to today).",
+        ],
+      },
+      {
+        title: "Start again",
+        steps: ["While the run is not locked, press Delete run. Nothing on it was paid; open a new run for the month."],
+      },
+    ],
+    tips: [
+      "None of this is in the month's payroll run, a payslip or the salary register.",
+      "A claim approved after the run is locked is paid in the next month's run.",
+    ],
+    related: [{ label: "Payroll runs", href: "/payroll" }],
+  },
+
   "/payroll/runs/[id]/payslips/[payslipId]": {
     summary: "One payslip in a run: every line, the rule version behind it, and the income tax working.",
     tasks: [
@@ -233,7 +274,8 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
       "A revision that an approved or paid payroll used is locked: payroll history stays as it was paid. Add a new revision and raise arrears instead.",
       "Revisions whose reason starts “factoHR payroll register” (or the name of your payroll sheet) were dated from your previous payroll's registers. An imported month locks the revision it was paid on, like any paid month.",
       "Dating a revision into a month already paid creates arrears, paid through Arrears.",
-      "TDS, PROF. TAX, MPF, ESIC and LWF MANUAL: an amount there is deducted instead of what payroll works out for that person. Leave it empty and payroll works it out as usual.",
+      "PF, ESIC, PT, LWF and TDS are typed in one place: under Statutory Contributions, beside what payroll works out (their MANUAL wage types are not listed again in the groups above). An amount there is used instead of payroll's for that person. Leave it empty and payroll works it out as usual.",
+      "Employer PF is 13% of PF wages up to the PF ceiling: the 12% contribution plus 1% admin and EDLI charges, so ₹3,250 at most at a ₹25,000 ceiling, while the employee pays 12% (₹3,000 at most). The PF return files the 12% alone.",
       "A week is 1/52 of a year; a month has 26 working days of 8 hours, for Weekly, Daily and Hourly amounts.",
     ],
   },
@@ -266,11 +308,11 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
         ],
       },
       {
-        title: "Keep Expense Genie claims out of salary",
+        title: "Leave Expense Genie claims to finance",
         steps: [
-          "Under Paid with salary, switch off Pay approved Expense Genie claims with salary. Only an admin can change it.",
-          "Off, payslips, the salary register and the bank file carry salary only; finance pays approved claims from Expense Genie.",
-          "A run computed before the change keeps its claims until you press Recompute on it.",
+          "Under Paid in reimbursement runs, switch off Pay approved Expense Genie claims in reimbursement runs. Only an admin can change it.",
+          "Off, reimbursement runs leave Expense Genie claims out; finance pays them from Expense Genie. Claims are never paid with salary either way.",
+          "An open reimbursement run picks up the change when you press Collect again on it.",
         ],
       },
     ],

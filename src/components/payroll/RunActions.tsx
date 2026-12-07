@@ -125,8 +125,8 @@ export function RunActions({
         description={
           <>
             {run.employee_count} employee(s), net pay <Money value={run.total_net} />. Once locked
-            the run cannot be recomputed or deleted, and every loan, reimbursement, arrear and bonus
-            on it is marked as paid by this run. A correction after that is an arrears or off-cycle
+            the run cannot be recomputed or deleted, and every loan, arrear and bonus on it is
+            marked as paid by this run. Claims are not on it: the reimbursement run pays them. A correction after that is an arrears or off-cycle
             run.
             {noSalary > 0 &&
               ` ${noSalary === 1 ? "1 person" : `${noSalary} people`} had no salary when this run was computed and ${noSalary === 1 ? "is" : "are"} not on it. If their salary has been added since, cancel and Recompute to include them; otherwise an off-cycle run pays them later.`}

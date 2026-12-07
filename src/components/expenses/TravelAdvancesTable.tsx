@@ -145,8 +145,8 @@ export function TravelAdvancesTable({
         <p className="flex items-start gap-2 text-xs text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" />
           When an advance is settled, money owed back is recovered in your next payroll, within your
-          net pay; money owed to you is paid in your next payroll. Each is marked here once a payroll
-          run has taken or paid it.
+          net pay; money owed to you is paid in the next reimbursement run, apart from your salary.
+          Each is marked here once that run has taken or paid it.
         </p>
       </CardContent>
     </Card>

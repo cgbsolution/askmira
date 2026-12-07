@@ -13,7 +13,7 @@ const STATUS: Record<
   nothing_due: { label: "Nothing due", variant: "muted" },
   not_available: { label: "Not available yet", variant: "warning" },
   blocked: { label: "Held back", variant: "destructive" },
-  // Built and working, but this workspace chose not to pay it with salary.
+  // Built and working, but this workspace chose not to pay it here.
   switched_off: { label: "Switched off", variant: "muted" },
 };
 
@@ -27,7 +27,7 @@ export function InputSourcesPanel({ run }: { run: PayrollRun }) {
   return (
     <DataPanel
       title="Other sources"
-      description="Loans, reimbursements, arrears, encashment, bonus, perquisites, referral bonuses and advance recoveries."
+      description="Loans, arrears, encashment, bonus, perquisites, referral bonuses and advance recoveries. Claims are not paid here: they are paid in the month's reimbursement run."
       isEmpty={run.input_sources.length === 0}
       empty={{
         icon: Inbox,

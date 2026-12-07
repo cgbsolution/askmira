@@ -403,7 +403,7 @@ export type RuleType =
 
 /** The workspace's payroll choices (GET/PUT /payroll/settings). */
 export interface PayrollSettings {
-  /** Approved Expense Genie claims are paid on the payslip, with salary. */
+  /** Approved Expense Genie claims are paid in AskMiraa's reimbursement runs. */
   pay_expense_genie_claims: boolean;
 }
 

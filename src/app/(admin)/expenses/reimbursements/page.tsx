@@ -7,7 +7,7 @@ export default function Page() {
   return (
     <PageShell
       title="Salary reimbursements"
-      description="Reimbursement components of your salary — fuel, phone and the like. Claim them against bills; what HR accepts is paid with your salary."
+      description="Reimbursement components of your salary — fuel, phone and the like. Claim them against bills; what HR accepts is paid in the month's reimbursement run, apart from your salary."
     >
       <MySalaryReimbursements />
     </PageShell>

@@ -126,6 +126,19 @@ export const STANDARD_PRORATION = {
   },
 } as const;
 
+/**
+ * The PF admin and EDLI charges (0.5% + 0.5%) payroll adds to the employer's
+ * 12% PF, so employer PF is 13% of PF wages (3,250 at the 25,000 ceiling), for
+ * periods ending on or after `from`, unless a PF version sets `key` itself
+ * (0 turns it off). It mirrors `STANDARD_PF_CHARGES_*` in the backend's
+ * `services/payroll/engine.py`. The PF return files the 12% alone.
+ */
+export const STANDARD_PF_CHARGES = {
+  from: "2026-11-01",
+  key: "employer_charges_rate",
+  rate: "1",
+} as const;
+
 export const COMPONENT_TYPE_LABEL: Record<string, string> = {
   earning: "Earning",
   deduction: "Deduction",

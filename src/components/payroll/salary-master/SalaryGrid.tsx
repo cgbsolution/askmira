@@ -42,6 +42,18 @@ const MISSING_NAME: Record<string, string> = {
   TDS_MANUAL: "TDS MANUAL",
 };
 const EMPLOYEE_ORDER = ["PF_EMPLOYEE", "VPF", "ESI_EMPLOYEE", "PT", "LWF_EMPLOYEE", "TDS"];
+const EMPLOYER_ORDER = ["PF_EMPLOYER", "ESI_EMPLOYER", "LWF_EMPLOYER"];
+/**
+ * The MANUAL wage types typed under Statutory Contributions. They are typed
+ * there, beside payroll's own figure, so their group does not list them again.
+ */
+const UNDER_STATUTORY = new Set(Object.values(STATUTORY_MANUAL).map((manual) => manual.code));
+/**
+ * A wage type that is the same money as another the grid already lists:
+ * GRATUITY PROVISION beside GRATUITY AMOUNT MANUAL. It is listed only for a
+ * salary that holds an amount in it (an older import), so nothing is hidden.
+ */
+const SAME_AS: Record<string, string> = { GRATUITY_PROVISION: "GRATUITY" };
 
 export interface GrossRow {
   /** As typed; empty means the earnings' sum stands. */
@@ -97,6 +109,18 @@ export function SalaryGrid({
 }) {
   const rowOf = (code: string): WageRow => rows[code] ?? EMPTY;
   const totalOf = (key: string) => groupTotals.find((t) => t.wage_group === key);
+
+  // A duplicate wage type that held an amount stays listed while this grid is
+  // open, so clearing it does not make the row vanish under the cursor.
+  const keptDuplicates = React.useRef(new Set<string>());
+  for (const code of Object.keys(SAME_AS)) {
+    if (rowOf(code).amount.trim()) keptDuplicates.current.add(code);
+  }
+  const listed = (line: WageLine) => {
+    if (UNDER_STATUTORY.has(line.code)) return false;
+    const twin = SAME_AS[line.code];
+    return !twin || !lines.some((other) => other.code === twin) || keptDuplicates.current.has(line.code);
+  };
 
   const basisSelect = (value: PayBasis, onBasis: (basis: PayBasis) => void, label: string) =>
     readOnly ? (
@@ -183,33 +207,50 @@ export function SalaryGrid({
     </TableRow>
   );
 
-  const ctcInputs = lines.filter((line) => line.group === "ctc_input");
+  const ctcInputs = lines.filter((line) => line.group === "ctc_input" && listed(line));
 
-  // The employee's statutory lines, each typeable through its MANUAL wage type.
-  // A line payroll took nothing for still gets a row while its MANUAL type exists,
-  // so a PT or TDS can be typed in from here too.
+  // The statutory lines, each typeable through its MANUAL wage type, and only
+  // here. A line payroll took nothing for still gets a row while its MANUAL
+  // type exists, so a PT or TDS can be typed in from here too; and while take
+  // home can't be worked out yet, the MANUAL rows stay here to type in or read.
   const manualOf = (code: string) => STATUTORY_MANUAL[code]?.code;
-  const editableManual = (code: string) => {
+  const workspaceManual = (code: string) => {
     const manual = manualOf(code);
-    return !readOnly && manual && lines.some((line) => line.code === manual) ? manual : null;
+    return manual && lines.some((line) => line.code === manual) ? manual : null;
   };
-  const employeeRows: TakeHomeLine[] | undefined = takeHome?.employee
-    ? EMPLOYEE_ORDER.map(
-        (code) =>
-          takeHome.employee?.find((line) => line.code === code) ??
+  const editableManual = (code: string) => (readOnly ? null : workspaceManual(code));
+  const worked = Boolean(takeHome?.monthly);
+  const sideRows = (order: string[], computed: TakeHomeLine[] | undefined, nothing: string): TakeHomeLine[] => {
+    if (!worked) {
+      return order.flatMap((code) => {
+        const manual = workspaceManual(code);
+        const typed = manual ? rowOf(manual).amount.trim() : "";
+        if (!manual || (readOnly && !typed)) return [];
+        return [{ code, name: STATUTORY_MANUAL[code].name, monthly: typed, annual: null, basis: null }];
+      });
+    }
+    const fromPayroll = computed ?? [];
+    return order
+      .map(
+        (code): TakeHomeLine | null =>
+          fromPayroll.find((line) => line.code === code) ??
           (editableManual(code)
-            ? {
-                code,
-                name: STATUTORY_MANUAL[code].name,
-                monthly: "0.00",
-                annual: "0.00",
-                basis: "Not deducted. Type an amount to deduct it.",
-              }
+            ? { code, name: STATUTORY_MANUAL[code].name, monthly: "0.00", annual: "0.00", basis: nothing }
             : null),
       )
-        .filter((line): line is TakeHomeLine => line !== null)
-        .concat(takeHome.employee.filter((line) => !EMPLOYEE_ORDER.includes(line.code)))
-    : undefined;
+      .filter((line): line is TakeHomeLine => line !== null)
+      .concat(fromPayroll.filter((line) => !order.includes(line.code)));
+  };
+  const employeeRows = sideRows(EMPLOYEE_ORDER, takeHome?.employee, "Not deducted. Type an amount to deduct it.");
+  const employerRows = sideRows(EMPLOYER_ORDER, takeHome?.employer, "Not paid. Type an amount to pay it.");
+
+  // The groups with something to list. A group whose wage types are all typed
+  // under Statutory Contributions is left out; one with none at all says so.
+  const groups = SECTIONS.flatMap((section) => {
+    const inGroup = lines.filter((line) => line.group === section.key);
+    const shown = inGroup.filter(listed);
+    return inGroup.length > 0 && shown.length === 0 ? [] : [{ ...section, lines: shown }];
+  });
 
   return (
     <div className="rounded-xl border border-border">
@@ -264,8 +305,8 @@ export function SalaryGrid({
           </TableRow>
 
           {sectionRow("Salary Structure")}
-          {SECTIONS.map((section, index) => {
-            const groupLines = lines.filter((line) => line.group === section.key);
+          {groups.map((section, index) => {
+            const groupLines = section.lines;
             const total = totalOf(section.key);
             const showTotal = total !== undefined && !/^0+(\.0+)?$/.test(total.monthly);
             return (
@@ -317,7 +358,7 @@ export function SalaryGrid({
           {(
             [
               ["Employee's contribution", employeeRows, takeHome?.employee_total],
-              ["Employer's contribution", takeHome?.employer, takeHome?.employer_total],
+              ["Employer's contribution", employerRows, takeHome?.employer_total],
             ] as const
           ).map(([title, rowsOf, total]) => (
             <React.Fragment key={title}>
@@ -329,7 +370,7 @@ export function SalaryGrid({
                   {title}
                 </TableCell>
               </TableRow>
-              {takeHome?.monthly && rowsOf ? (
+              {rowsOf.length > 0 || worked ? (
                 <>
                   {rowsOf.map((line) => {
                     const manual = editableManual(line.code);
@@ -376,14 +417,22 @@ export function SalaryGrid({
                       </TableRow>
                     );
                   })}
-                  <TableRow className="hover:bg-transparent">
-                    <TableCell className="font-semibold uppercase">Sub total</TableCell>
-                    <TableCell />
-                    <TableCell className="text-right font-semibold">
-                      <Money value={total ?? null} />
-                    </TableCell>
-                    <TableCell colSpan={3} />
-                  </TableRow>
+                  {worked ? (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell className="font-semibold uppercase">Sub total</TableCell>
+                      <TableCell />
+                      <TableCell className="text-right font-semibold">
+                        <Money value={total ?? null} />
+                      </TableCell>
+                      <TableCell colSpan={3} />
+                    </TableRow>
+                  ) : (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={6} className="text-sm text-muted-foreground">
+                        <TakeHomeNote takeHome={takeHome} />
+                      </TableCell>
+                    </TableRow>
+                  )}
                 </>
               ) : (
                 <TableRow className="hover:bg-transparent">
