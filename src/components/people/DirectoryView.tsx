@@ -80,6 +80,7 @@ export function DirectoryView() {
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const company = params.get("company") ?? NONE;
   const project = params.get("project") ?? NONE;
+  const client = params.get("client") ?? NONE;
   const department = params.get("department") ?? NONE;
   const location = params.get("location") ?? NONE;
   const status = params.get("status") ?? NONE;
@@ -136,6 +137,7 @@ export function DirectoryView() {
   else if (fromSelect(company)) query.set("legal_entity_id", company);
   if (project === NO_PROJECT) query.set("without_project", "true");
   else if (fromSelect(project)) query.set("project_id", project);
+  if (fromSelect(client)) query.set("client", client);
   if (fromSelect(department)) query.set("department_id", department);
   if (fromSelect(location)) query.set("location_id", location);
   if (status === CURRENT) query.set("current", "true");
@@ -163,7 +165,7 @@ export function DirectoryView() {
 
   const filtered =
     Boolean(debounced.trim()) ||
-    [company, project, department, location, status].some((v) => v !== NONE);
+    [company, project, client, department, location, status].some((v) => v !== NONE);
 
   // Export: the ticked people, or everyone the filters match, every column to start with.
   const [exporting, setExporting] = useState<{ ids: string[] | null } | null>(null);
@@ -288,7 +290,7 @@ export function DirectoryView() {
         searchPlaceholder="Name, code, email or title"
         search={term}
         onSearchChange={setTerm}
-        // Five filters fill a row; the search leads it rather than sitting alone below.
+        // Six filters fill a row; the search leads it rather than sitting alone below.
         searchFirst
         bulkActions={
           isHr
@@ -336,6 +338,21 @@ export function DirectoryView() {
                       </SelectItem>
                     ))}
                     <SelectItem value={NO_PROJECT}>No project</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+              {org.staffedClients.length > 0 && (
+                <Select value={client} onValueChange={(v) => update({ client: v })}>
+                  <SelectTrigger aria-label="Client" className="h-9 w-48">
+                    <SelectValue placeholder="Client" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>All clients</SelectItem>
+                    {org.staffedClients.map((name) => (
+                      <SelectItem key={name} value={name}>
+                        {name}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               )}
