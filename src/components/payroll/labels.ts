@@ -139,6 +139,19 @@ export const STANDARD_PF_CHARGES = {
   rate: "1",
 } as const;
 
+/**
+ * A part month's PF ceiling is its share of the full ceiling: 20 of 30 days of
+ * ₹25,000 is ₹16,666.67, so PF is ₹2,000 and employer PF ₹2,167, not ₹3,000 and
+ * ₹3,250. For periods ending on or after `from`, unless a PF version sets `key`
+ * itself (false keeps the full ceiling). It mirrors
+ * `STANDARD_PF_CEILING_PRORATION_FROM` in the backend's
+ * `services/payroll/standards.py`.
+ */
+export const STANDARD_PF_CEILING_PRORATION = {
+  from: "2026-11-01",
+  key: "prorate_wage_ceiling",
+} as const;
+
 export const COMPONENT_TYPE_LABEL: Record<string, string> = {
   earning: "Earning",
   deduction: "Deduction",

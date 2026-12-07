@@ -276,6 +276,7 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
       "Dating a revision into a month already paid creates arrears, paid through Arrears.",
       "PF, ESIC, PT, LWF and TDS are typed in one place: under Statutory Contributions, beside what payroll works out (their MANUAL wage types are not listed again in the groups above). An amount there is used instead of payroll's for that person. Leave it empty and payroll works it out as usual.",
       "Employer PF is 13% of PF wages up to the PF ceiling: the 12% contribution plus 1% admin and EDLI charges, so ₹3,250 at most at a ₹25,000 ceiling, while the employee pays 12% (₹3,000 at most). The PF return files the 12% alone.",
+      "These are full-month figures. Paid for part of a month, PF is on the same share of the ceiling: 20 of 30 days caps PF wages at ₹16,666.67, so PF is ₹2,000 and employer PF ₹2,167, worked out by payroll from the payable days. A PF typed here is pro-rated the same way, so it never needs changing for a short month.",
       "A week is 1/52 of a year; a month has 26 working days of 8 hours, for Weekly, Daily and Hourly amounts.",
     ],
   },
@@ -403,8 +404,8 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
       {
         title: "Pro-rate the PF wage ceiling in a part month",
         steps: [
-          "Start a new Provident Fund version from the current one and switch on Pro-rate the wage ceiling in a part month.",
-          "PF is then capped at the ceiling's share for the days paid, never below statutory_wage_ceiling (or the EPS ceiling when that is not given).",
+          "Nothing to set up: from 1 Nov 2026 every workspace pro-rates it. PF is capped at the ceiling's share for the days paid: 20 of 30 days of ₹25,000 is ₹16,666.67, so PF is ₹2,000 and employer PF ₹2,167. Payslips, the register and the ECR all use it.",
+          "To keep the full ceiling in a part month, start a new Provident Fund version from the current one and switch off Pro-rate the wage ceiling in a part month. To never go below a floor (₹15,000, say), add statutory_wage_ceiling to its rules.",
         ],
       },
     ],

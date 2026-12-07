@@ -5,7 +5,13 @@ import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { FormField } from "@/components/common/FormField";
-import { apiMessage, RULE_TYPE_LABEL, STANDARD_PF_CHARGES, STANDARD_PRORATION } from "@/components/payroll/labels";
+import {
+  apiMessage,
+  RULE_TYPE_LABEL,
+  STANDARD_PF_CEILING_PRORATION,
+  STANDARD_PF_CHARGES,
+  STANDARD_PRORATION,
+} from "@/components/payroll/labels";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -54,8 +60,10 @@ const TYPE_HINT: Partial<Record<RuleType, string>> = {
     "rounding: structure (to the salary structure's rounding, usually whole rupees) or paise. " +
     "Months before this date are recomputed exactly as they were paid.",
   pf:
-    "prorate_wage_ceiling: a part month caps PF at its share of wage_ceiling, never below " +
-    "statutory_wage_ceiling (or eps_wage_ceiling when that is not given). " +
+    `${STANDARD_PF_CEILING_PRORATION.key}: a part month caps PF at its share of wage_ceiling ` +
+    "(20 of 30 days of 25,000 is 16,666.67: PF 2,000, employer 2,167); left out, that is the " +
+    "standard from 1 Nov 2026; false keeps the full ceiling. statutory_wage_ceiling, if given, " +
+    "is never pro-rated below. " +
     `${STANDARD_PF_CHARGES.key}: the admin + EDLI charges on top of employer_rate, in %; ` +
     `left out, payroll adds the standard ${STANDARD_PF_CHARGES.rate}% from 1 Nov 2026 (12% + 1% = 13%); ` +
     "0 adds nothing. The PF return files employer_rate alone.",
@@ -94,12 +102,12 @@ export function NewRuleSetDialog({ onCreated }: { onCreated: () => void }) {
   const parsed = useMemo(() => parseRules(rulesText), [rulesText]);
 
   // The PF part-month switch edits the JSON in the box, so the two never disagree.
+  // Left out, the ceiling is pro-rated (the standard from 1 Nov 2026), so the
+  // switch shows on and writes the choice explicitly either way.
+  const prorateCeiling = parsed?.[STANDARD_PF_CEILING_PRORATION.key];
   const setProrateCeiling = (on: boolean) => {
     if (!parsed) return;
-    const next = { ...parsed };
-    if (on) next.prorate_wage_ceiling = true;
-    else delete next.prorate_wage_ceiling;
-    setRulesText(JSON.stringify(next, null, 2));
+    setRulesText(JSON.stringify({ ...parsed, [STANDARD_PF_CEILING_PRORATION.key]: on }, null, 2));
   };
 
   // Most changes are a tweak of the version in force: start from its rules rather
@@ -250,14 +258,16 @@ export function NewRuleSetDialog({ onCreated }: { onCreated: () => void }) {
                 <div className="grid gap-0.5">
                   <Label htmlFor="rs-prorate-ceiling">Pro-rate the wage ceiling in a part month</Label>
                   <p className="text-xs text-muted-foreground">
-                    {parsed
-                      ? "Sets prorate_wage_ceiling in the rules above."
-                      : "Enter or start from the rules first; this edits them."}
+                    {!parsed
+                      ? "Enter or start from the rules first; this edits them."
+                      : prorateCeiling === undefined
+                        ? "On by default from 1 Nov 2026: 20 of 30 days caps PF at 16,666.67 of 25,000."
+                        : `Sets ${STANDARD_PF_CEILING_PRORATION.key} to ${String(prorateCeiling)} in the rules above.`}
                   </p>
                 </div>
                 <Switch
                   id="rs-prorate-ceiling"
-                  checked={parsed?.prorate_wage_ceiling === true}
+                  checked={!!parsed && prorateCeiling !== false}
                   disabled={!parsed}
                   onCheckedChange={setProrateCeiling}
                 />

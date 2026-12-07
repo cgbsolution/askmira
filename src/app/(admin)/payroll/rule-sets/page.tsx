@@ -12,6 +12,7 @@ import {
   apiMessage,
   formatMoment,
   RULE_TYPE_LABEL,
+  STANDARD_PF_CEILING_PRORATION,
   STANDARD_PF_CHARGES,
   STANDARD_PRORATION,
 } from "@/components/payroll/labels";
@@ -55,6 +56,9 @@ export default function RuleSetsPage() {
   // With no PF version naming its own charges, payroll adds the standard 1%.
   const onStandardPfCharges =
     !!data && !data.some((row) => row.rule_type === "pf" && STANDARD_PF_CHARGES.key in (row.rules ?? {}));
+  const onStandardPfCeiling =
+    !!data &&
+    !data.some((row) => row.rule_type === "pf" && STANDARD_PF_CEILING_PRORATION.key in (row.rules ?? {}));
 
   const approve = async () => {
     if (!approving) return;
@@ -110,6 +114,21 @@ export default function RuleSetsPage() {
             EDLI charges on the same PF wages: 12% + 1% = 13%, so ₹3,250 at a ₹25,000 ceiling. The PF
             return (ECR) still files the 12% contribution alone. To change it, enter a PF version with{" "}
             {STANDARD_PF_CHARGES.key} (0 adds nothing).
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {onStandardPfCeiling && (
+        <Alert>
+          <CalendarDays />
+          <AlertTitle>PF in a part month: the ceiling is pro-rated for the days paid</AlertTitle>
+          <AlertDescription>
+            From {formatDay(STANDARD_PF_CEILING_PRORATION.from, true)}, someone paid for part of the
+            month has PF on their share of the PF ceiling: 20 of 30 days of ₹25,000 is ₹16,666.67, so
+            PF is ₹2,000 and employer PF ₹2,167 instead of ₹3,000 and ₹3,250. Payslips, the salary
+            register and the PF return (ECR) all use it. To keep the full ceiling, enter a PF version
+            with {STANDARD_PF_CEILING_PRORATION.key}: false; to never go below a floor, add
+            statutory_wage_ceiling.
           </AlertDescription>
         </Alert>
       )}
