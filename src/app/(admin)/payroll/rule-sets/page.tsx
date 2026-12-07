@@ -8,14 +8,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DataPanel } from "@/components/common/DataPanel";
 import { PageShell } from "@/components/common/PageShell";
 import { RequireRole } from "@/components/common/RequireRole";
-import {
-  apiMessage,
-  formatMoment,
-  RULE_TYPE_LABEL,
-  STANDARD_PF_CEILING_PRORATION,
-  STANDARD_PF_CHARGES,
-  STANDARD_PRORATION,
-} from "@/components/payroll/labels";
+import { apiMessage, formatMoment, RULE_TYPE_LABEL } from "@/components/payroll/labels";
 import { NewRuleSetDialog } from "@/components/payroll/NewRuleSetDialog";
 import { StatutoryUpdates } from "@/components/payroll/StatutoryUpdates";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -26,69 +19,88 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { post } from "@/lib/api";
 import { ADMIN } from "@/lib/access";
-import type { RuleSet } from "@/lib/types/payroll";
+import type { RuleSet, RuleStandard } from "@/lib/types/payroll";
 import { formatDay } from "@/lib/utils";
+
+/** Built-in standards are national: they sit in their type's India group. */
+const STANDARD_JURISDICTION = "IN";
+
+/** "Replaced by version 3 from 1 Nov 2026 (awaiting approval)". */
+function replacedBy(standard: RuleStandard): string {
+  const from = standard.replaced_by_effective_from
+    ? ` from ${formatDay(standard.replaced_by_effective_from, true)}`
+    : "";
+  const approval = standard.replaced_by_approved === false ? " (awaiting approval)" : "";
+  return `Replaced by version ${standard.replaced_by_version}${from}${approval}`;
+}
+
+/** The standards payroll applies on top of `version`: those of its type whose
+ *  keys it does not set, for the part of it on or after each standard's date. */
+function standardsWith(version: RuleSet, standards: RuleStandard[]): RuleStandard[] {
+  const own = version.rules ?? {};
+  return standards.filter(
+    (standard) =>
+      standard.rule_type === version.rule_type &&
+      version.jurisdiction === STANDARD_JURISDICTION &&
+      standard.keys.length > 0 &&
+      !standard.keys.some((key) => key in own) &&
+      (!version.effective_to || version.effective_to >= standard.effective_from),
+  );
+}
 
 /**
  * Statutory rule sets and the Compliance SME's sign-off.
  *
  * Read-only rules: a correction is a new effective-dated version, never an
  * edit. Nothing here is seeded — every version on screen was entered by a
- * person, and payroll refuses any that has not been approved.
+ * person, and payroll refuses any that has not been approved. AskMiraa's own
+ * built-in standards are listed beside them, so every rule payroll applies is
+ * on this page.
  */
 export default function RuleSetsPage() {
   const { data, error, isLoading, reload } = useApiQuery<RuleSet[]>("/payroll/rule-sets");
+  const { data: standardsData, reload: reloadStandards } =
+    useApiQuery<RuleStandard[]>("/payroll/rule-sets/standards");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [approving, setApproving] = useState<RuleSet | null>(null);
+  const standards = useMemo(() => standardsData ?? [], [standardsData]);
 
+  // Each type's versions, with the built-in standards of that type beside them:
+  // a type with only a standard (pay pro-rating, say) still gets its group.
   const groups = useMemo(() => {
-    const map = new Map<string, RuleSet[]>();
+    const map = new Map<string, { versions: RuleSet[]; standards: RuleStandard[] }>();
     for (const row of data ?? []) {
       const key = `${row.rule_type}|${row.jurisdiction}`;
-      map.set(key, [...(map.get(key) ?? []), row]);
+      const group = map.get(key) ?? { versions: [], standards: [] };
+      group.versions.push(row);
+      map.set(key, group);
+    }
+    for (const standard of standards) {
+      const key = `${standard.rule_type}|${STANDARD_JURISDICTION}`;
+      const group = map.get(key) ?? { versions: [], standards: [] };
+      group.standards.push(standard);
+      map.set(key, group);
     }
     return [...map.entries()];
-  }, [data]);
+  }, [data, standards]);
 
   const selected = (data ?? []).find((row) => row.id === selectedId) ?? null;
-  // What payroll adds to the PF version on screen from the standards' dates,
-  // where the version does not set the key itself: shown beside its own rules.
-  const pfStandards: { key: string; value: string; from: string; meaning: string }[] = [];
-  if (
-    selected?.rule_type === "pf" &&
-    (!selected.effective_to || selected.effective_to >= STANDARD_PF_CHARGES.from)
-  ) {
-    const own = selected.rules ?? {};
-    if (!(STANDARD_PF_CHARGES.key in own))
-      pfStandards.push({
-        key: STANDARD_PF_CHARGES.key,
-        value: STANDARD_PF_CHARGES.rate,
-        from: STANDARD_PF_CHARGES.from,
-        meaning: "employer PF is 12% + 1% admin and EDLI = 13%, so ₹3,250 at a ₹25,000 ceiling",
-      });
-    if (!(STANDARD_PF_CEILING_PRORATION.key in own))
-      pfStandards.push({
-        key: STANDARD_PF_CEILING_PRORATION.key,
-        value: "true",
-        from: STANDARD_PF_CEILING_PRORATION.from,
-        meaning: "a part month caps PF at its share of the ceiling, so 20 of 30 days pays ₹2,000 and ₹2,167",
-      });
-  }
-  // With no pay pro-rating version of its own, the workspace is on the standard.
-  const onStandardProration = !!data && !data.some((row) => row.rule_type === "proration");
-  // With no PF version naming its own charges, payroll adds the standard 1%.
-  const onStandardPfCharges =
-    !!data && !data.some((row) => row.rule_type === "pf" && STANDARD_PF_CHARGES.key in (row.rules ?? {}));
-  const onStandardPfCeiling =
-    !!data &&
-    !data.some((row) => row.rule_type === "pf" && STANDARD_PF_CEILING_PRORATION.key in (row.rules ?? {}));
+  const selectedStandard = standards.find((standard) => standard.code === selectedCode) ?? null;
+  const appliedWith = selected ? standardsWith(selected, standards) : [];
+  const inForce = standards.filter((standard) => standard.status === "in_force");
+
+  const refresh = () => {
+    reload();
+    reloadStandards();
+  };
 
   const approve = async () => {
     if (!approving) return;
     try {
       await post<RuleSet>(`/payroll/rule-sets/${approving.id}/approve`, { attest: true });
       toast.success("Rule set approved.");
-      reload();
+      refresh();
     } catch (caught) {
       toast.error(apiMessage(caught, "Could not approve this rule set."));
       throw caught;
@@ -98,10 +110,10 @@ export default function RuleSetsPage() {
   return (
     <PageShell
       title="Rule sets"
-      description="Versioned statutory rules, effective-dated by jurisdiction. Payroll computes only against approved versions."
+      description="Versioned statutory rules, effective-dated by jurisdiction. Payroll computes only against approved versions, plus the built-in standards listed beside them."
       actions={
         <RequireRole roles={ADMIN}>
-          <NewRuleSetDialog onCreated={reload} />
+          <NewRuleSetDialog onCreated={refresh} />
         </RequireRole>
       }
     >
@@ -114,54 +126,24 @@ export default function RuleSetsPage() {
         </AlertDescription>
       </Alert>
 
-      {onStandardProration && (
-        <Alert>
+      {inForce.map((standard) => (
+        <Alert key={standard.code}>
           <CalendarDays />
-          <AlertTitle>Pay pro-rating: the standard is in force</AlertTitle>
+          <AlertTitle>{standard.title}</AlertTitle>
           <AlertDescription>
-            From {formatDay(STANDARD_PRORATION.from, true)}, a short month pays bonus, gratuity,
-            their provisions and typed PF/ESIC their share for the days paid, whatever each salary
-            saved, and rounds pro-rated pay as the salary structure rounds (usually whole rupees).
-            Earlier months compute as they were paid. To change it, enter a Pay pro-rating version.
+            From {formatDay(standard.effective_from, true)}: {standard.summary} {standard.example} To
+            change it: {standard.change} Built-in standard, added{" "}
+            {formatDay(standard.added_on, true)}; listed under its type below.
           </AlertDescription>
         </Alert>
-      )}
-
-      {onStandardPfCharges && (
-        <Alert>
-          <CalendarDays />
-          <AlertTitle>Employer PF: 13% with the admin and EDLI charges</AlertTitle>
-          <AlertDescription>
-            From {formatDay(STANDARD_PF_CHARGES.from, true)}, employer PF on payslips and the salary
-            register is the PF version&apos;s employer rate plus {STANDARD_PF_CHARGES.rate}% admin and
-            EDLI charges on the same PF wages: 12% + 1% = 13%, so ₹3,250 at a ₹25,000 ceiling. The PF
-            return (ECR) still files the 12% contribution alone. To change it, enter a PF version with{" "}
-            {STANDARD_PF_CHARGES.key} (0 adds nothing).
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {onStandardPfCeiling && (
-        <Alert>
-          <CalendarDays />
-          <AlertTitle>PF in a part month: the ceiling is pro-rated for the days paid</AlertTitle>
-          <AlertDescription>
-            From {formatDay(STANDARD_PF_CEILING_PRORATION.from, true)}, someone paid for part of the
-            month has PF on their share of the PF ceiling: 20 of 30 days of ₹25,000 is ₹16,666.67, so
-            PF is ₹2,000 and employer PF ₹2,167 instead of ₹3,000 and ₹3,250. Payslips, the salary
-            register and the PF return (ECR) all use it. To keep the full ceiling, enter a PF version
-            with {STANDARD_PF_CEILING_PRORATION.key}: false; to never go below a floor, add
-            statutory_wage_ceiling.
-          </AlertDescription>
-        </Alert>
-      )}
+      ))}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <DataPanel
           title="Versions"
           isLoading={isLoading && !data}
           error={error?.detail}
-          onRetry={reload}
+          onRetry={refresh}
           isEmpty={groups.length === 0}
           empty={{
             icon: FileJson,
@@ -170,42 +152,119 @@ export default function RuleSetsPage() {
               "Payroll cannot compute until PF and income tax rules — and each state's Professional Tax — are entered and approved.",
           }}
         >
+          {data && data.length === 0 && (
+            <p className="px-5 pt-3 text-sm text-muted-foreground">
+              No versions entered yet. Payroll cannot compute until PF and income tax rules — and each
+              state&apos;s Professional Tax — are entered and approved.
+            </p>
+          )}
           <div className="divide-y divide-border">
-            {groups.map(([key, versions]) => (
-              <div key={key} className="px-5 py-3">
-                <p className="text-sm font-semibold text-foreground">
-                  {RULE_TYPE_LABEL[versions[0].rule_type] ?? versions[0].rule_type} ·{" "}
-                  {versions[0].jurisdiction}
-                </p>
-                <ul className="mt-2 space-y-1.5">
-                  {versions.map((row) => (
-                    <li key={row.id}>
-                      <Button
-                        variant={selectedId === row.id ? "secondary" : "ghost"}
-                        className="h-auto w-full justify-between gap-3 px-3 py-2 text-left"
-                        onClick={() => setSelectedId(row.id)}
-                      >
-                        <span className="min-w-0">
-                          <span className="block text-sm">Version {row.version}</span>
-                          <span className="block text-xs text-muted-foreground">
-                            {formatDay(row.effective_from, true)} –{" "}
-                            {row.effective_to ? formatDay(row.effective_to, true) : "open"}
+            {groups.map(([key, group]) => {
+              const ruleType = group.versions[0]?.rule_type ?? group.standards[0]?.rule_type ?? "";
+              const jurisdiction = group.versions[0]?.jurisdiction ?? STANDARD_JURISDICTION;
+              return (
+                <div key={key} className="px-5 py-3">
+                  <p className="text-sm font-semibold text-foreground">
+                    {RULE_TYPE_LABEL[ruleType] ?? ruleType} · {jurisdiction}
+                  </p>
+                  <ul className="mt-2 space-y-1.5">
+                    {group.standards.map((standard) => (
+                      <li key={standard.code}>
+                        <Button
+                          variant={selectedCode === standard.code ? "secondary" : "ghost"}
+                          className="h-auto w-full justify-between gap-3 px-3 py-2 text-left"
+                          onClick={() => {
+                            setSelectedCode(standard.code);
+                            setSelectedId(null);
+                          }}
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-sm whitespace-normal">
+                              Built-in: {standard.title}
+                            </span>
+                            <span className="block text-xs text-muted-foreground">
+                              {formatDay(standard.effective_from, true)} – open · added{" "}
+                              {formatDay(standard.added_on, true)}
+                            </span>
                           </span>
-                        </span>
-                        <Badge variant={row.is_approved ? "success" : "warning"}>
-                          {row.is_approved ? "Approved" : "Awaiting approval"}
-                        </Badge>
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
+                          <Badge variant={standard.status === "in_force" ? "accent" : "muted"}>
+                            {standard.status === "in_force" ? "In force" : "Replaced"}
+                          </Badge>
+                        </Button>
+                      </li>
+                    ))}
+                    {group.versions.map((row) => (
+                      <li key={row.id}>
+                        <Button
+                          variant={selectedId === row.id ? "secondary" : "ghost"}
+                          className="h-auto w-full justify-between gap-3 px-3 py-2 text-left"
+                          onClick={() => {
+                            setSelectedId(row.id);
+                            setSelectedCode(null);
+                          }}
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-sm">Version {row.version}</span>
+                            <span className="block text-xs text-muted-foreground">
+                              {formatDay(row.effective_from, true)} –{" "}
+                              {row.effective_to ? formatDay(row.effective_to, true) : "open"}
+                            </span>
+                          </span>
+                          <Badge variant={row.is_approved ? "success" : "warning"}>
+                            {row.is_approved ? "Approved" : "Awaiting approval"}
+                          </Badge>
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              );
+            })}
           </div>
         </DataPanel>
 
         <Card tier="tier1" className="h-fit">
-          {selected ? (
+          {selectedStandard ? (
+            <>
+              <CardHeader>
+                <CardTitle>{selectedStandard.title}</CardTitle>
+                <CardDescription>
+                  Built-in standard · {RULE_TYPE_LABEL[selectedStandard.rule_type] ?? selectedStandard.rule_type} ·
+                  applies from {formatDay(selectedStandard.effective_from, true)} with no version or approval
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">
+                  <dt className="text-muted-foreground">Status</dt>
+                  <dd>
+                    {selectedStandard.status === "in_force" ? "In force" : replacedBy(selectedStandard)}
+                  </dd>
+                  <dt className="text-muted-foreground">Source</dt>
+                  <dd>AskMiraa payroll standard, for every workspace</dd>
+                  <dt className="text-muted-foreground">Added</dt>
+                  <dd>{formatDay(selectedStandard.added_on, true)}</dd>
+                  <dt className="text-muted-foreground">What it does</dt>
+                  <dd>{selectedStandard.summary}</dd>
+                  <dt className="text-muted-foreground">Before</dt>
+                  <dd>{selectedStandard.before}</dd>
+                  <dt className="text-muted-foreground">Now</dt>
+                  <dd>{selectedStandard.after}</dd>
+                  <dt className="text-muted-foreground">Example</dt>
+                  <dd>{selectedStandard.example}</dd>
+                  <dt className="text-muted-foreground">To change it</dt>
+                  <dd>{selectedStandard.change}</dd>
+                  <dt className="text-muted-foreground">Earlier months</dt>
+                  <dd>Months ending before its date recompute exactly as they were paid.</dd>
+                </dl>
+                <p className="text-xs text-muted-foreground">What a version would say to the same effect:</p>
+                <ScrollArea className="max-h-60 rounded-md border border-border bg-muted/40">
+                  <pre className="p-3 text-xs whitespace-pre-wrap text-foreground">
+                    {JSON.stringify(selectedStandard.rules, null, 2)}
+                  </pre>
+                </ScrollArea>
+              </CardContent>
+            </>
+          ) : selected ? (
             <>
               <CardHeader>
                 <CardTitle>
@@ -244,7 +303,7 @@ export default function RuleSetsPage() {
                     {JSON.stringify(selected.rules, null, 2)}
                   </pre>
                 </ScrollArea>
-                {pfStandards.length > 0 && (
+                {appliedWith.length > 0 && (
                   <Alert>
                     <CalendarDays />
                     <AlertTitle>Payroll also applies with this version</AlertTitle>
@@ -254,12 +313,14 @@ export default function RuleSetsPage() {
                         itself replaces them.
                       </p>
                       <ul className="mt-1 list-disc space-y-1 pl-4">
-                        {pfStandards.map((item) => (
-                          <li key={item.key}>
+                        {appliedWith.map((standard) => (
+                          <li key={standard.code}>
                             <code className="text-xs">
-                              &quot;{item.key}&quot;: {item.value}
+                              {Object.entries(standard.rules)
+                                .map(([key, value]) => `"${key}": ${JSON.stringify(value)}`)
+                                .join(", ")}
                             </code>{" "}
-                            from {formatDay(item.from, true)}: {item.meaning}.
+                            from {formatDay(standard.effective_from, true)}: {standard.title}. {standard.example}
                           </li>
                         ))}
                       </ul>
@@ -283,7 +344,7 @@ export default function RuleSetsPage() {
             </>
           ) : (
             <CardContent className="py-10 text-center text-sm text-muted-foreground">
-              Choose a version to see its rules.
+              Choose a version or a built-in standard to see its rules.
             </CardContent>
           )}
         </Card>
@@ -311,7 +372,7 @@ export default function RuleSetsPage() {
       />
 
       <div className="mt-6">
-        <StatutoryUpdates onDrafted={reload} />
+        <StatutoryUpdates onDrafted={refresh} />
       </div>
     </PageShell>
   );

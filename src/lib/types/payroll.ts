@@ -427,6 +427,33 @@ export interface RuleSet {
   caller_may_approve: boolean;
 }
 
+/**
+ * A built-in payroll standard (GET /payroll/rule-sets/standards): a rule payroll
+ * applies from its date with no version, until the workspace's own version
+ * replaces it. The values are the backend's own, from `standards.py`.
+ */
+export interface RuleStandard {
+  code: string;
+  rule_type: RuleType | string;
+  title: string;
+  effective_from: string;
+  added_on: string;
+  /** What a version would say to the same effect. */
+  rules: Record<string, unknown>;
+  summary: string;
+  before: string;
+  after: string;
+  example: string;
+  change: string;
+  /** A version setting any of these replaces it; empty: any version of the type. */
+  keys: string[];
+  status: "in_force" | "replaced";
+  replaced_by_id: string | null;
+  replaced_by_version: number | null;
+  replaced_by_effective_from: string | null;
+  replaced_by_approved: boolean | null;
+}
+
 export interface RuleSetInput {
   rule_type: RuleType;
   jurisdiction: string;
