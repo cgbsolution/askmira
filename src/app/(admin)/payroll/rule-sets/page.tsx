@@ -51,6 +51,29 @@ export default function RuleSetsPage() {
   }, [data]);
 
   const selected = (data ?? []).find((row) => row.id === selectedId) ?? null;
+  // What payroll adds to the PF version on screen from the standards' dates,
+  // where the version does not set the key itself: shown beside its own rules.
+  const pfStandards: { key: string; value: string; from: string; meaning: string }[] = [];
+  if (
+    selected?.rule_type === "pf" &&
+    (!selected.effective_to || selected.effective_to >= STANDARD_PF_CHARGES.from)
+  ) {
+    const own = selected.rules ?? {};
+    if (!(STANDARD_PF_CHARGES.key in own))
+      pfStandards.push({
+        key: STANDARD_PF_CHARGES.key,
+        value: STANDARD_PF_CHARGES.rate,
+        from: STANDARD_PF_CHARGES.from,
+        meaning: "employer PF is 12% + 1% admin and EDLI = 13%, so ₹3,250 at a ₹25,000 ceiling",
+      });
+    if (!(STANDARD_PF_CEILING_PRORATION.key in own))
+      pfStandards.push({
+        key: STANDARD_PF_CEILING_PRORATION.key,
+        value: "true",
+        from: STANDARD_PF_CEILING_PRORATION.from,
+        meaning: "a part month caps PF at its share of the ceiling, so 20 of 30 days pays ₹2,000 and ₹2,167",
+      });
+  }
   // With no pay pro-rating version of its own, the workspace is on the standard.
   const onStandardProration = !!data && !data.some((row) => row.rule_type === "proration");
   // With no PF version naming its own charges, payroll adds the standard 1%.
@@ -221,6 +244,28 @@ export default function RuleSetsPage() {
                     {JSON.stringify(selected.rules, null, 2)}
                   </pre>
                 </ScrollArea>
+                {pfStandards.length > 0 && (
+                  <Alert>
+                    <CalendarDays />
+                    <AlertTitle>Payroll also applies with this version</AlertTitle>
+                    <AlertDescription>
+                      <p>
+                        Built-in standards, in force without a new version or approval. A version that sets the key
+                        itself replaces them.
+                      </p>
+                      <ul className="mt-1 list-disc space-y-1 pl-4">
+                        {pfStandards.map((item) => (
+                          <li key={item.key}>
+                            <code className="text-xs">
+                              &quot;{item.key}&quot;: {item.value}
+                            </code>{" "}
+                            from {formatDay(item.from, true)}: {item.meaning}.
+                          </li>
+                        ))}
+                      </ul>
+                    </AlertDescription>
+                  </Alert>
+                )}
                 {!selected.is_approved && (
                   <RequireRole roles={ADMIN}>
                     {selected.caller_may_approve ? (
