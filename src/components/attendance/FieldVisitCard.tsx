@@ -39,7 +39,7 @@ import {
   useLivePosition,
 } from "./location";
 import { PhotoButton } from "./PunchPhoto";
-import { errorDetail, formatClock, formatMinutes, LoadError } from "./shared";
+import { errorDetail, formatClock, formatDateTime, formatMinutes, LoadError } from "./shared";
 
 const NAME_LIMIT = 160;
 
@@ -79,9 +79,15 @@ export function FieldVisitCard() {
   const [problem, setProblem] = useState<string | null>(null);
 
   const visits = useMemo(() => visitsQuery.data?.visits ?? [], [visitsQuery.data]);
+  // The server sends the visit still open however old it is, so Visit out is
+  // always offered; one from an earlier day shows its date.
   const open = visits.find((visit) => visit.ended_at === null) ?? null;
   const todays = visits.filter((visit) => toISODate(new Date(visit.started_at)) === today);
   const shown = open && !todays.includes(open) ? [open, ...todays] : todays;
+  const openSince =
+    open && toISODate(new Date(open.started_at)) !== today
+      ? formatDateTime(open.started_at)
+      : formatClock(open?.started_at);
 
   /** A fix good enough to record, asking again when the one on screen is old. */
   const freshFix = async () => {
@@ -244,7 +250,7 @@ export function FieldVisitCard() {
               <div className="flex items-center gap-2">
                 <Badge variant="success">On a visit</Badge>
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  since {formatClock(open.started_at)} · {formatMinutes(openMinutes)}
+                  since {openSince} · {formatMinutes(openMinutes)}
                 </span>
               </div>
               <p className="text-base font-semibold break-words">{open.client_name}</p>
@@ -310,7 +316,11 @@ export function FieldVisitCard() {
           ) : (
             <ol className="grid gap-2 md:grid-cols-2">
               {shown.map((visit) => (
-                <VisitRow key={visit.id} visit={visit} />
+                <VisitRow
+                  key={visit.id}
+                  visit={visit}
+                  withDate={toISODate(new Date(visit.started_at)) !== today}
+                />
               ))}
             </ol>
           )}
@@ -321,7 +331,16 @@ export function FieldVisitCard() {
 }
 
 /** One visit: who, when in and out, how long and where (and a photo, where an older app sent one). */
-export function VisitRow({ visit, showPerson = false }: { visit: FieldVisit; showPerson?: boolean }) {
+export function VisitRow({
+  visit,
+  showPerson = false,
+  withDate = false,
+}: {
+  visit: FieldVisit;
+  showPerson?: boolean;
+  /** Show the date with the times: a visit begun on another day. */
+  withDate?: boolean;
+}) {
   return (
     <li className="flex flex-col gap-1.5 rounded-lg border border-border px-3 py-2.5 text-sm">
       <div className="flex flex-wrap items-center gap-2">
@@ -344,6 +363,7 @@ export function VisitRow({ visit, showPerson = false }: { visit: FieldVisit; sho
         longitude={visit.start_longitude}
         address={visit.start_address}
         accuracy={visit.start_accuracy_metres}
+        withDate={withDate}
       />
       {visit.ended_at && (
         <VisitEnd
@@ -353,6 +373,7 @@ export function VisitRow({ visit, showPerson = false }: { visit: FieldVisit; sho
           longitude={visit.end_longitude}
           address={visit.end_address}
           accuracy={visit.end_accuracy_metres}
+          withDate={withDate}
         />
       )}
       {visit.has_photo && (
@@ -375,6 +396,7 @@ function VisitEnd({
   longitude,
   address,
   accuracy,
+  withDate = false,
 }: {
   label: string;
   at: string;
@@ -382,12 +404,13 @@ function VisitEnd({
   longitude: number | null;
   address: string | null;
   accuracy: number | null;
+  withDate?: boolean;
 }) {
   return (
     <span className="flex flex-col gap-0.5 text-xs text-muted-foreground">
       <span className="flex flex-wrap items-center gap-1">
         <span className="font-medium text-foreground tabular-nums">
-          {label} {formatClock(at)}
+          {label} {withDate ? formatDateTime(at) : formatClock(at)}
         </span>
         {accuracy !== null && <span>· ±{formatDistance(accuracy)}</span>}
         {latitude !== null && longitude !== null && (
