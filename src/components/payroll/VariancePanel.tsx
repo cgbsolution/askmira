@@ -27,7 +27,8 @@ import { formatDays } from "@/lib/utils";
 /**
  * Net pay that moved beyond the threshold since last month, and payslips whose
  * deductions pass the legal ceiling on their own. Each needs a person to say
- * why it is right before the run can be approved.
+ * why it is right before the run can be approved: one at a time from its row,
+ * or several ticked together with one note.
  */
 export function VariancePanel({
   run,
@@ -37,17 +38,13 @@ export function VariancePanel({
   onChanged: (run: PayrollRun) => void;
 }) {
   // One flag from its row, or the ticked ones from the bulk bar.
-  const [picked, setPicked] = useState<{
-    flags: VarianceFlag[];
-    clear?: () => void;
-  } | null>(null);
+  const [picked, setPicked] = useState<{ flags: VarianceFlag[]; clear?: () => void } | null>(null);
   const [note, setNote] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const editable = run.status === "pending_review";
-  const pendingCount = run.variance_flags.filter(
-    (flag) => !flag.acknowledged,
-  ).length;
+  const pendingCount = run.variance_flags.filter((flag) => !flag.acknowledged).length;
+  const bulk = picked !== null && picked.flags.length > 1;
   const target = picked?.flags.length === 1 ? picked.flags[0] : null;
 
   const open = (flags: VarianceFlag[], clear?: () => void) => {
@@ -63,8 +60,7 @@ export function VariancePanel({
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!picked || saving) return;
-    if (note.trim().length < 3)
-      return setError("Say why this payslip is correct.");
+    if (note.trim().length < 3) return setError("Say why this payslip is correct.");
     setSaving(true);
     setError(null);
     try {
@@ -74,17 +70,12 @@ export function VariancePanel({
               `/payroll/runs/${run.id}/variances/${picked.flags[0].employee_id}/acknowledge`,
               { note: note.trim() },
             )
-          : await post<PayrollRun>(
-              `/payroll/runs/${run.id}/variances/acknowledge`,
-              {
-                employee_ids: picked.flags.map((flag) => flag.employee_id),
-                note: note.trim(),
-              },
-            );
+          : await post<PayrollRun>(`/payroll/runs/${run.id}/variances/acknowledge`, {
+              employee_ids: picked.flags.map((flag) => flag.employee_id),
+              note: note.trim(),
+            });
       toast.success(
-        picked.flags.length === 1
-          ? "Variance acknowledged."
-          : `${picked.flags.length} variances acknowledged.`,
+        picked.flags.length === 1 ? "Variance acknowledged." : `${picked.flags.length} variances acknowledged.`,
       );
       picked.clear?.();
       setPicked(null);
@@ -102,20 +93,13 @@ export function VariancePanel({
       id: "employee",
       header: "Employee",
       accessorFn: (flag) => flag.employee_name ?? flag.employee_code,
-      meta: {
-        text: (flag) =>
-          `${flag.employee_name ?? flag.employee_code} ${flag.employee_code}`,
-      },
+      meta: { text: (flag) => `${flag.employee_name ?? flag.employee_code} ${flag.employee_code}` },
       cell: ({ row }) => {
         const flag = row.original;
         return (
           <>
-            <p className="font-medium text-foreground">
-              {flag.employee_name ?? flag.employee_code}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {flag.employee_code}
-            </p>
+            <p className="font-medium text-foreground">{flag.employee_name ?? flag.employee_code}</p>
+            <p className="text-xs text-muted-foreground">{flag.employee_code}</p>
             {!isZero(flag.not_employed_days) && (
               <Badge variant="muted" className="mt-1">
                 Not employed: {formatDays(flag.not_employed_days)} days
@@ -123,8 +107,8 @@ export function VariancePanel({
             )}
             {flag.deduction_ceiling && (
               <Badge variant="warning" className="mt-1">
-                Deductions {flag.deduction_ceiling.share_percent}% of wages,
-                ceiling {flag.deduction_ceiling.ceiling_percent}%
+                Deductions {flag.deduction_ceiling.share_percent}% of wages, ceiling{" "}
+                {flag.deduction_ceiling.ceiling_percent}%
               </Badge>
             )}
           </>
@@ -135,12 +119,7 @@ export function VariancePanel({
       accessorKey: "previous_net",
       header: "Last month",
       meta: { className: "text-right" },
-      cell: ({ row }) =>
-        row.original.previous_net === null ? (
-          "—"
-        ) : (
-          <Money value={row.original.previous_net} />
-        ),
+      cell: ({ row }) => (row.original.previous_net === null ? "—" : <Money value={row.original.previous_net} />),
     },
     {
       accessorKey: "current_net",
@@ -154,19 +133,14 @@ export function VariancePanel({
       meta: {
         className: "text-right",
         cellClassName: "tabular-nums",
-        text: (flag) =>
-          flag.change_percent === null ? null : `${flag.change_percent}%`,
+        text: (flag) => (flag.change_percent === null ? null : `${flag.change_percent}%`),
       },
-      cell: ({ row }) =>
-        row.original.change_percent === null
-          ? "—"
-          : `${row.original.change_percent}%`,
+      cell: ({ row }) => (row.original.change_percent === null ? "—" : `${row.original.change_percent}%`),
     },
     {
       id: "acknowledgement",
       header: "Acknowledgement",
-      accessorFn: (flag) =>
-        flag.acknowledged ? "Acknowledged" : "Not acknowledged",
+      accessorFn: (flag) => (flag.acknowledged ? "Acknowledged" : "Not acknowledged"),
       meta: {
         cellClassName: "max-w-sm whitespace-normal",
         text: (flag) =>
@@ -180,8 +154,7 @@ export function VariancePanel({
           <div className="text-sm">
             <Badge variant="success">Acknowledged</Badge>
             <p className="mt-1 text-muted-foreground">
-              “{flag.note}” — {flag.acknowledged_by_name ?? "someone"},{" "}
-              {formatMoment(flag.acknowledged_at)}
+              “{flag.note}” — {flag.acknowledged_by_name ?? "someone"}, {formatMoment(flag.acknowledged_at)}
             </p>
           </div>
         ) : editable ? (
@@ -219,11 +192,7 @@ export function VariancePanel({
                       ? `Acknowledge all ${pending.length}`
                       : `Acknowledge ${pending.length}`;
                 return (
-                  <Button
-                    size="sm"
-                    disabled={pending.length === 0 || saving}
-                    onClick={() => open(pending, clear)}
-                  >
+                  <Button size="sm" disabled={pending.length === 0 || saving} onClick={() => open(pending, clear)}>
                     <Check /> {label}
                   </Button>
                 );
@@ -238,54 +207,38 @@ export function VariancePanel({
         }}
       />
 
-      <Dialog
-        open={picked !== null}
-        onOpenChange={(isOpen) => !isOpen && close()}
-      >
+      <Dialog open={picked !== null} onOpenChange={(isOpen) => !isOpen && close()}>
         <DialogContent className="sm:max-w-md">
           <form onSubmit={(event) => void submit(event)} className="grid gap-4">
             <DialogHeader>
-              <DialogTitle>
-                {picked && picked.flags.length > 1
-                  ? `Acknowledge ${picked.flags.length} variances`
-                  : "Acknowledge a variance"}
-              </DialogTitle>
-              {picked && picked.flags.length > 1 ? (
+              <DialogTitle>{bulk ? `Acknowledge ${picked.flags.length} variances` : "Acknowledge a variance"}</DialogTitle>
+              {bulk ? (
                 <DialogDescription>
-                  {bulkNames(picked.flags)}. The same note is kept with each
-                  payslip, with your name and the time, so read the figures
-                  before you acknowledge them together.
+                  {bulkNames(picked.flags)}. The same note is kept with each payslip, with your name and the time,
+                  so read the figures before you acknowledge them together.
                 </DialogDescription>
               ) : (
                 <DialogDescription>
                   {target?.employee_name ?? target?.employee_code}:{" "}
-                  {target?.change_percent !== null &&
-                  target?.change_percent !== undefined ? (
+                  {target?.change_percent !== null && target?.change_percent !== undefined ? (
                     <>
-                      net pay moved {target.change_percent}%, from{" "}
-                      <Money value={target.previous_net} /> to{" "}
+                      net pay moved {target.change_percent}%, from <Money value={target.previous_net} /> to{" "}
                       <Money value={target.current_net} />.{" "}
                     </>
                   ) : null}
                   {target?.deduction_ceiling ? (
                     <>
-                      Deductions of{" "}
-                      <Money value={target.deduction_ceiling.deductions} /> are{" "}
-                      {target.deduction_ceiling.share_percent}% of wages, above
-                      the {target.deduction_ceiling.ceiling_percent}% legal
-                      ceiling; recoveries that could wait have already been held
-                      back.{" "}
+                      Deductions of <Money value={target.deduction_ceiling.deductions} /> are{" "}
+                      {target.deduction_ceiling.share_percent}% of wages, above the{" "}
+                      {target.deduction_ceiling.ceiling_percent}% legal ceiling; recoveries that could wait have
+                      already been held back.{" "}
                     </>
                   ) : null}
                   Your note is kept with the run.
                 </DialogDescription>
               )}
             </DialogHeader>
-            <FormField
-              htmlFor="variance-note"
-              label="Why this is right"
-              error={error}
-            >
+            <FormField htmlFor="variance-note" label="Why this is right" error={error}>
               <Textarea
                 id="variance-note"
                 value={note}
@@ -295,19 +248,12 @@ export function VariancePanel({
               />
             </FormField>
             <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={saving}
-                onClick={close}
-              >
+              <Button type="button" variant="outline" disabled={saving} onClick={close}>
                 Cancel
               </Button>
               <Button type="submit" disabled={saving}>
                 {saving && <Loader2 className="animate-spin" />}
-                {picked && picked.flags.length > 1
-                  ? `Acknowledge ${picked.flags.length}`
-                  : "Acknowledge"}
+                {bulk ? `Acknowledge ${picked.flags.length}` : "Acknowledge"}
               </Button>
             </DialogFooter>
           </form>
@@ -317,9 +263,9 @@ export function VariancePanel({
   );
 }
 
-/** "Roja Poojari, Vidya Bhat, Maganti Sivani and 41 others". */
+/** "Roja Poojari, Vidya Bhat, Maganti Sivani and 41 others": every name when there are four or fewer. */
 function bulkNames(flags: VarianceFlag[]): string {
   const names = flags.map((flag) => flag.employee_name ?? flag.employee_code);
-  if (names.length <= 3) return names.join(", ");
+  if (names.length <= 4) return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return `${names.slice(0, 3).join(", ")} and ${names.length - 3} others`;
 }
