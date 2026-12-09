@@ -132,6 +132,15 @@ export interface PayrollRun {
   cancel_reason?: string | null;
   created_at: string;
   caller_may_approve: boolean;
+  /** The last time an admin reopened the run after it was locked: when, by whom, why. */
+  unlocked_at?: string | null;
+  unlocked_by_name?: string | null;
+  unlock_reason?: string | null;
+  unlock_count?: number;
+  /** Whether the caller is an admin, who alone may unlock a locked run. */
+  caller_may_unlock?: boolean;
+  /** On one locked run: why it cannot be unlocked; empty when it can. */
+  unlock_blockers?: string[];
   /** Off-cycle, bonus and arrear runs: who and what they pay, and why. */
   employee_scope: string[];
   included_sources: string[] | null;

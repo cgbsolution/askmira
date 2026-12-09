@@ -39,6 +39,25 @@ const CSRF_HEADER = "X-CSRF-Token";
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 /** How long a file upload may take before the person is told it timed out. */
 const UPLOAD_TIMEOUT = 5 * 60_000;
+/**
+ * How long any other request may take. The portal's proxy lets a request run
+ * 300 s (`app/api/v1/[...path]/route.ts`), and the server logs every one over
+ * 10 s so it gets fixed. A browser that gave up sooner (it was 30 s) told the
+ * person "timed out" while the server carried on and succeeded: publishing
+ * November 2026's payslips said so and then published them. A call that needs
+ * longer passes `timeout`.
+ */
+const DEFAULT_TIMEOUT = 2 * 60_000;
+
+/**
+ * What to say when no answer came. For a change it may still have been made,
+ * so the person is asked to look before doing it again, never told to retry.
+ */
+function noAnswer(method: string): string {
+  return SAFE_METHODS.has(method)
+    ? "AskMiraa is taking longer than usual to answer. Please try again in a minute."
+    : "AskMiraa did not confirm this in time. It may still have gone through: refresh the page and check before trying again.";
+}
 
 /** Pages that must not bounce to sign-in on a 401 (they are the sign-in flow, or public). */
 const PUBLIC_PATH_PREFIXES = ["/signin", "/careers", "/candidate", "/interview", "/kiosk", "/act", "/letter/", "/joining/", "/showcase/"];
@@ -58,7 +77,11 @@ export class ApiError extends Error {
 interface ApiOptions extends Omit<RequestInit, "body" | "signal" | "credentials"> {
   /** Serialised as JSON unless it is already a FormData. */
   body?: unknown;
-  /** Milliseconds before the request aborts. */
+  /**
+   * Milliseconds before the request aborts, for a call that needs longer than
+   * the default. Never shorter: a screen that asked for 60 s when the default
+   * was 30 s still gets the default.
+   */
   timeout?: number;
   /** Do not try a session refresh or redirect to sign-in on a 401. */
   skipAuthRedirect?: boolean;
@@ -129,7 +152,8 @@ async function send(path: string, options: ApiOptions): Promise<Response> {
   const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
   // A file upload gets longer: 25 MB on a 2 Mbps mobile connection takes well
   // over a minute, and the server compresses the file before it answers.
-  const timeout = asked ?? (isFormData ? UPLOAD_TIMEOUT : 30_000);
+  const timeout = Math.max(asked ?? 0, isFormData ? UPLOAD_TIMEOUT : DEFAULT_TIMEOUT);
+  const method = (rest.method ?? "GET").toUpperCase();
   if (body !== undefined && !isFormData) headers.set("Content-Type", "application/json");
   const init: RequestInit = {
     ...rest,
@@ -156,7 +180,7 @@ async function send(path: string, options: ApiOptions): Promise<Response> {
     }
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") {
-      throw new ApiError(408, "The request timed out. Please try again.");
+      throw new ApiError(408, noAnswer(method));
     }
     throw new ApiError(0, "Could not reach the server. Check your connection.");
   }
@@ -166,15 +190,18 @@ async function send(path: string, options: ApiOptions): Promise<Response> {
     // FastAPI puts the message in `detail`; our validation handler already
     // flattens Pydantic errors into a single readable sentence.
     // 502–504 come from the proxy in front of the API, not the API itself:
-    // it is restarting (a deploy) or did not answer in time.
+    // 502/503 when it is restarting (a deploy), 504 when it did not answer in
+    // time — and then the API may still be working on it.
     const detail =
       typeof payload?.detail === "string"
         ? payload.detail
         : typeof payload?.detail?.message === "string"
           ? payload.detail.message
-          : [502, 503, 504].includes(response.status)
-          ? "AskMiraa is restarting or briefly unavailable. Please try again in a minute."
-          : `Request failed with status ${response.status}`;
+          : response.status === 504
+            ? noAnswer(method)
+            : [502, 503].includes(response.status)
+              ? "AskMiraa is restarting or briefly unavailable. Please try again in a minute."
+              : `Request failed with status ${response.status}`;
     if (response.status === 401 && !skipAuthRedirect && !isPublicPage()) {
       window.location.href = "/signin?expired=1";
     }

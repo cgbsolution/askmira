@@ -29,6 +29,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = "Cancel",
   destructive = false,
+  confirmDisabled = false,
   onConfirm,
   children,
 }: {
@@ -39,6 +40,8 @@ export function ConfirmDialog({
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** Holds the confirm button back until what `children` asks for is filled in. */
+  confirmDisabled?: boolean;
   onConfirm: () => Promise<void> | void;
   children?: React.ReactNode;
 }) {
@@ -76,7 +79,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             variant={destructive ? "destructive" : "default"}
-            disabled={isBusy}
+            disabled={isBusy || confirmDisabled}
             onClick={() => void confirm()}
           >
             {isBusy && <Loader2 className="animate-spin" />}

@@ -41,7 +41,7 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
       },
     ],
     tips: [
-      "Approve & lock is the lock: a locked run cannot be recomputed or deleted. A correction after that is an arrears or off-cycle run.",
+      "Approve & lock is the lock: a locked run cannot be recomputed or deleted. An admin can Unlock it to fix it until its payslips are published, it is marked paid, or a bank file, journal or return uses it; after that a correction is an arrears or off-cycle run.",
       "The person who computes a run cannot also approve and lock it.",
       "Claims are never on a payslip, in the salary register or in a payroll run's net pay: only a reimbursement run pays them.",
       "Statutory rates come from the approved rule set in force on the run's date.",
@@ -147,12 +147,22 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
         ],
       },
       {
+        title: "Unlock a locked run to fix it",
+        steps: [
+          "An admin presses Unlock on the locked run, writes why it is being unlocked, and confirms with their password.",
+          "It goes back to Computed · not locked. Every loan EMI, adjustment, arrear, bonus and overtime it had marked as paid is due again until it is locked again.",
+          "Make the fix (a missing salary in Salary master, an attendance mark), press Recompute, check the numbers, and someone other than whoever recomputed it presses Approve & lock.",
+          "Unlock is off, with the reason shown, once payslips are published, the run is marked paid, a bank file, journal or return uses it, or a later month is locked. Unlock the later month first, latest first.",
+        ],
+      },
+      {
         title: "Start the month again",
         steps: ["While the run is not locked, press Delete run. Its payslips go with it; open a new run for the month."],
       },
     ],
     tips: [
-      "A locked run cannot be recomputed or deleted; a correction is an arrears or off-cycle run.",
+      "A locked run cannot be recomputed or deleted. Until its payslips are published or it is paid, an admin can unlock it; after that a correction is an arrears or off-cycle run.",
+      "Every unlock is kept on the run (who, when, why, how many times) and in the audit log.",
       "After locking, prepare the salary file under Bank files and the returns under Return filings.",
       "A run marked Imported (· factoHR, or · your payroll sheets) shows the register's figures as paid there. Variances and other sources were not checked, and it has no Publish, Mark paid or Journal: it was paid and posted outside AskMiraa.",
     ],

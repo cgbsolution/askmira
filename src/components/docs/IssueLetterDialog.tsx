@@ -29,7 +29,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { downloadFile, fetchFile, post } from "@/lib/api";
+import { downloadFile, fetchFile, get, post } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import type {
   BulkLetterJob,
@@ -45,7 +45,9 @@ type Mode = "single" | "bulk";
  * Issue a letter to one person, or the same template to many.
  *
  * The template's manual fields are asked for here, because issuance refuses a
- * letter with a hole in it. Bulk reports every person's outcome.
+ * letter with a hole in it. Bulk reports every person's outcome: the server
+ * answers at once and makes the letters in the background (about a second
+ * each), and this follows the job until the last one is made.
  */
 export function IssueLetterDialog({
   open,
@@ -131,6 +133,29 @@ export function IssueLetterDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [template?.id, person?.id]);
 
+  // Follow a bulk job until its last letter is made. A failed check is tried
+  // again on the next tick; the letters are being made either way.
+  const jobId = job?.id;
+  const jobRunning = job?.status === "running";
+  useEffect(() => {
+    if (!open || !jobId || !jobRunning) return;
+    let cancelled = false;
+    const timer = setInterval(() => {
+      get<BulkLetterJob>(`/letters/bulk-jobs/${jobId}`)
+        .then((next) => {
+          if (cancelled) return;
+          setJob(next);
+          if (next.status !== "running") onIssued();
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, jobId, jobRunning]);
+
   const preview = async () => {
     setServerError(null);
     if (!template) return setServerError("Choose a template.");
@@ -215,7 +240,6 @@ export function IssueLetterDialog({
             manual_values: manualValues,
             as_of: asOf || null,
           },
-          { timeout: 300_000 },
         );
         setJob(result);
         onIssued();
@@ -242,11 +266,34 @@ export function IssueLetterDialog({
 
           {job ? (
             <div className="grid gap-3">
-              <Alert variant={job.failed ? "warning" : "success"}>
-                <AlertDescription>
-                  {job.succeeded} issued, {job.failed} failed, of {job.total}.
-                </AlertDescription>
-              </Alert>
+              {job.status === "running" ? (
+                <Alert>
+                  <AlertDescription>
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="size-4 animate-spin" aria-hidden />
+                      Issuing letters: {job.results.length} of {job.total} done.
+                    </span>
+                    <span className="mt-1 block text-muted-foreground">
+                      You can close this. The letters keep being issued and appear in the list as
+                      each one is made.
+                    </span>
+                  </AlertDescription>
+                </Alert>
+              ) : job.status === "stopped" ? (
+                <Alert variant="warning">
+                  <AlertDescription>
+                    This run stopped part-way: {job.succeeded} issued, {job.failed} failed, and{" "}
+                    {job.total - job.results.length} not issued. Those are marked below: issue
+                    their letters again.
+                  </AlertDescription>
+                </Alert>
+              ) : (
+                <Alert variant={job.failed ? "warning" : "success"}>
+                  <AlertDescription>
+                    {job.succeeded} issued, {job.failed} failed, of {job.total}.
+                  </AlertDescription>
+                </Alert>
+              )}
               <ul className="grid max-h-72 gap-1 overflow-y-auto text-sm">
                 {job.results.map((row) => (
                   <li key={row.employee_id} className="flex items-start justify-between gap-3">
@@ -258,10 +305,19 @@ export function IssueLetterDialog({
                     )}
                   </li>
                 ))}
+                {job.status === "stopped" &&
+                  people
+                    .filter((p) => !job.results.some((row) => row.employee_id === p.id))
+                    .map((p) => (
+                      <li key={p.id} className="flex items-start justify-between gap-3">
+                        <span className="truncate">{p.label}</span>
+                        <span className="text-right text-muted-foreground">Not issued</span>
+                      </li>
+                    ))}
               </ul>
               <DialogFooter>
                 <Button type="button" onClick={() => onOpenChange(false)}>
-                  Done
+                  {job.status === "running" ? "Close" : "Done"}
                 </Button>
               </DialogFooter>
             </div>

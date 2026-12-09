@@ -1,6 +1,6 @@
 "use client";
 
-import { Calculator, IndianRupee, Loader2, Lock, Send, Trash2 } from "lucide-react";
+import { Calculator, IndianRupee, Loader2, Lock, LockOpen, Send, Trash2 } from "lucide-react";
 import React, { useState } from "react";
 import { toast } from "sonner";
 
@@ -10,11 +10,12 @@ import { FormField } from "@/components/common/FormField";
 import { Money } from "@/components/common/Money";
 import { DeleteRunDialog } from "@/components/payroll/DeleteRunDialog";
 import { apiMessage, isImported, isRunDeletable, periodLabel } from "@/components/payroll/labels";
+import { UnlockRunDialog } from "@/components/payroll/UnlockRunDialog";
 import { Button } from "@/components/ui/button";
 import { post } from "@/lib/api";
 import type { PayrollRun } from "@/lib/types/payroll";
 
-type Action = "approve" | "publish" | "paid" | "delete" | null;
+type Action = "approve" | "publish" | "paid" | "delete" | "unlock" | null;
 
 /**
  * The lifecycle buttons for one run, shown only when the step is possible.
@@ -45,6 +46,10 @@ export function RunActions({
     !imported && (run.status === "approved" || run.status === "paid") && !run.published_at;
   const canMarkPaid = !imported && run.status === "approved";
   const canDelete = !imported && isRunDeletable(run.status);
+  // Admins only. Offered on a locked run until it is paid; while something
+  // outside the run relies on its figures the button says what, and is off.
+  const canUnlock = !imported && run.status === "approved" && run.caller_may_unlock === true;
+  const unlockBlockers = run.unlock_blockers ?? [];
 
   const call = async (path: string, body: unknown, success: string) => {
     try {
@@ -114,8 +119,23 @@ export function RunActions({
           <Trash2 /> Delete run
         </Button>
       )}
+      {canUnlock && (
+        <Button
+          variant="outline"
+          disabled={busy || unlockBlockers.length > 0}
+          title={unlockBlockers.length > 0 ? unlockBlockers.join(" ") : undefined}
+          onClick={() => setConfirm("unlock")}
+        >
+          <LockOpen /> Unlock
+        </Button>
+      )}
       {canApprove && approveBlocked && (
         <p className="w-full text-xs text-muted-foreground">{approveBlocked}</p>
+      )}
+      {canUnlock && unlockBlockers.length > 0 && (
+        <p className="w-full max-w-md text-right text-xs text-muted-foreground">
+          Can&apos;t unlock: {unlockBlockers.join(" ")}
+        </p>
       )}
 
       <ConfirmDialog
@@ -126,8 +146,9 @@ export function RunActions({
           <>
             {run.employee_count} employee(s), net pay <Money value={run.total_net} />. Once locked
             the run cannot be recomputed or deleted, and every loan, arrear and bonus on it is
-            marked as paid by this run. Claims are not on it: the reimbursement run pays them. A correction after that is an arrears or off-cycle
-            run.
+            marked as paid by this run. Claims are not on it: the reimbursement run pays them. Until
+            its payslips are published or it is marked paid, an admin can unlock it to fix it; after
+            that a correction is an arrears or off-cycle run.
             {noSalary > 0 &&
               ` ${noSalary === 1 ? "1 person" : `${noSalary} people`} had no salary when this run was computed and ${noSalary === 1 ? "is" : "are"} not on it. If their salary has been added since, cancel and Recompute to include them; otherwise an off-cycle run pays them later.`}
           </>
@@ -139,9 +160,9 @@ export function RunActions({
         open={confirm === "publish"}
         onOpenChange={(open) => !open && setConfirm(null)}
         title="Publish payslips?"
-        description={`Each of the ${run.employee_count} employees can then see their ${period} payslip and is notified.`}
+        description={`Each of the ${run.employee_count} employees can then see their ${period} payslip. Everyone with an AskMiraa login is told in the app and by email; the emails go out over the next few minutes.`}
         confirmLabel="Publish"
-        onConfirm={() => call("publish", undefined, "Payslips published.")}
+        onConfirm={() => call("publish", undefined, "Payslips published. The emails are on their way.")}
       />
       <ConfirmDialog
         open={confirm === "paid"}
@@ -160,6 +181,14 @@ export function RunActions({
         onOpenChange={(open) => !open && setConfirm(null)}
         onDeleted={onDeleted}
       />
+      {canUnlock && (
+        <UnlockRunDialog
+          run={run}
+          open={confirm === "unlock"}
+          onOpenChange={(open) => !open && setConfirm(null)}
+          onUnlocked={onChanged}
+        />
+      )}
     </div>
   );
 }

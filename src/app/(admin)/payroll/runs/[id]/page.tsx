@@ -71,13 +71,19 @@ function LockNotice({ run }: { run: PayrollRun }) {
     );
   }
   if (isRunLocked(run.status)) {
+    const reopenable = run.status === "approved" && (run.unlock_blockers ?? []).length === 0;
     return (
       <p className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-sm text-foreground">
         <Lock className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
         <span>
           Locked {formatMoment(run.approved_at)}
           {run.approved_by_name ? ` by ${run.approved_by_name}` : ""}. It can no longer be recomputed
-          or deleted; a correction is an arrears or off-cycle run.
+          or deleted
+          {reopenable
+            ? run.caller_may_unlock
+              ? ". To fix it — a missing salary, an attendance mark — Unlock it, recompute and lock it again; once payslips are published or it is paid, a correction is an arrears or off-cycle run."
+              : ". An admin can unlock it to fix it until payslips are published or it is paid; after that a correction is an arrears or off-cycle run."
+            : "; a correction is an arrears or off-cycle run."}
         </span>
       </p>
     );
@@ -86,7 +92,9 @@ function LockNotice({ run }: { run: PayrollRun }) {
     <p className="flex items-start gap-2 rounded-md border border-border bg-muted/40 p-3 text-sm text-foreground">
       <LockOpen className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span>
-        {run.status === "pending_review"
+        {run.status === "pending_review" && run.unlocked_at
+          ? `Unlocked ${formatMoment(run.unlocked_at)}${run.unlocked_by_name ? ` by ${run.unlocked_by_name}` : ""}${run.unlock_reason ? `: “${run.unlock_reason}”` : ""}. Nothing on it counts as paid until it is locked again. Make the fix, Recompute, check the numbers, then Approve & lock — someone other than whoever computed it.`
+          : run.status === "pending_review"
           ? "Not locked yet. Check the numbers (Download gives the salary register in Excel), recompute after any change, or delete the run. When it is right, Approve & lock — someone other than whoever computed it."
           : run.status === "failed"
             ? "Not locked. Fix what the compute reported below and compute again, or delete the run."
@@ -122,7 +130,16 @@ function NoSalaryNotice({ run }: { run: PayrollRun }) {
           ))}
         </ul>
         <p className="mt-2">
-          {isRunLocked(run.status) ? (
+          {isRunLocked(run.status) &&
+          run.status === "approved" &&
+          run.caller_may_unlock &&
+          (run.unlock_blockers ?? []).length === 0 ? (
+            <>
+              To pay them in this run: Unlock it, add their salary in {salaryMaster}, in force on
+              or before {lastDay}, press Recompute, and approve and lock it again. Or leave it
+              locked and pay them with an off-cycle run for {period} once their salary is in.
+            </>
+          ) : isRunLocked(run.status) ? (
             <>
               To pay anyone not paid since: add their salary in {salaryMaster}, in force on or
               before {lastDay}, then open an off-cycle run for {period} with them in it. It pays
@@ -278,6 +295,14 @@ export default function PayrollRunPage() {
                 Paid: {formatMoment(run.paid_at)}
                 {run.payment_date ? ` · payment date ${formatDay(run.payment_date, true)}` : ""}
               </li>
+              {run.unlocked_at && (
+                <li className="sm:col-span-2">
+                  Unlocked: {formatMoment(run.unlocked_at)}
+                  {run.unlocked_by_name ? ` by ${run.unlocked_by_name}` : ""}
+                  {(run.unlock_count ?? 0) > 1 ? ` (${run.unlock_count} times; the last shown)` : ""}
+                  {run.unlock_reason ? ` · ${run.unlock_reason}` : ""}
+                </li>
+              )}
             </ul>
           )}
           <LockNotice run={run} />
