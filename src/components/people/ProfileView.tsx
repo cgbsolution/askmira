@@ -330,11 +330,13 @@ export function ProfileView({
 
         <TabsContent value="overview" className="mt-4 grid gap-6">
           {details && <MissingAlert missing={details.missing} />}
-          {/* The same six fields for every workspace. Colleagues outside HR and
+          {/* The same eight fields for every workspace. Colleagues outside HR and
               the person's line get "Not shown" where the API withholds a value. */}
           <Card tier="tier1">
             <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <DetailItem label="Name">{name}</DetailItem>
+              <DetailItem label="Designation">{employee.designation}</DetailItem>
+              <DetailItem label="Date of joining">{day(employee.date_of_joining)}</DetailItem>
               <DetailItem label="Work location">{org.locationName(employee.location_id)}</DetailItem>
               <DetailItem label="Personal email ID">
                 {employee.personal_email ?? (seesPrivate ? null : "Not shown")}
