@@ -93,9 +93,9 @@ function LockNotice({ run }: { run: PayrollRun }) {
       <LockOpen className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span>
         {run.status === "pending_review" && run.unlocked_at
-          ? `Unlocked ${formatMoment(run.unlocked_at)}${run.unlocked_by_name ? ` by ${run.unlocked_by_name}` : ""}${run.unlock_reason ? `: “${run.unlock_reason}”` : ""}. Nothing on it counts as paid until it is locked again. Make the fix, Recompute, check the numbers, then Approve & lock — someone other than whoever computed it.`
+          ? `Unlocked ${formatMoment(run.unlocked_at)}${run.unlocked_by_name ? ` by ${run.unlocked_by_name}` : ""}${run.unlock_reason ? `: “${run.unlock_reason}”` : ""}. Nothing on it counts as paid until it is locked again. Make the fix, Recompute, check the numbers, then Approve & lock.`
           : run.status === "pending_review"
-          ? "Not locked yet. Check the numbers (Download gives the salary register in Excel), recompute after any change, or delete the run. When it is right, Approve & lock — someone other than whoever computed it."
+          ? "Not locked yet. Check the numbers (Download gives the salary register in Excel), recompute after any change, or delete the run. When it is right, Approve & lock."
           : run.status === "failed"
             ? "Not locked. Fix what the compute reported below and compute again, or delete the run."
             : "Not computed yet. Press Compute; if something is missing it says what. A run opened in error can be deleted."}

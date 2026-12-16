@@ -4,7 +4,7 @@ import type { PageGuide } from "../index";
 export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
   "/payroll": {
     summary:
-      "Compute, check, approve & lock, then publish a month's pay. Claims are paid apart from salary, in the reimbursement runs below. Nothing is locked without a second person's sign-off.",
+      "Compute, check, approve & lock, then publish a month's pay. Claims are paid apart from salary, in the reimbursement runs below.",
     tasks: [
       {
         title: "Run payroll for a month",
@@ -143,7 +143,7 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
         steps: [
           "Check totals and open payslips that look unusual. Download → Salary register (Excel) gives the whole month in one sheet.",
           "Acknowledge each variance with a note on why it is right. Recompute after any change to salaries, attendance or inputs.",
-          "When it is right, someone other than whoever computed it presses Approve & lock.",
+          "When it is right, press Approve & lock and confirm with your password. Whoever computed it can lock it.",
         ],
       },
       {
@@ -151,7 +151,7 @@ export const OPERATIONS_GUIDES: Record<string, PageGuide> = {
         steps: [
           "An admin presses Unlock on the locked run, writes why it is being unlocked, and confirms with their password.",
           "It goes back to Computed · not locked. Every loan EMI, adjustment, arrear, bonus and overtime it had marked as paid is due again until it is locked again.",
-          "Make the fix (a missing salary in Salary master, an attendance mark), press Recompute, check the numbers, and someone other than whoever recomputed it presses Approve & lock.",
+          "Make the fix (a missing salary in Salary master, an attendance mark), press Recompute, check the numbers, then press Approve & lock.",
           "Unlock is off, with the reason shown, once payslips are published, the run is marked paid, a bank file, journal or return uses it, or a later month is locked. Unlock the later month first, latest first.",
         ],
       },

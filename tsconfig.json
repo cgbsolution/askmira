@@ -34,11 +34,13 @@
     ".next-attrpt/types/**/*.ts",
     ".next-letterqa/types/**/*.ts",
     ".next-mgr34/types/**/*.ts",
+    ".next-qa-3173/types/**/*.ts",
     ".next-qa591/types/**/*.ts",
     ".next-switch-build/types/**/*.ts",
     ".next-video/types/**/*.ts",
     ".next/types/**/*.ts",
-    "next-env.d.ts"
+    "next-env.d.ts",
+    ".next-build-029/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

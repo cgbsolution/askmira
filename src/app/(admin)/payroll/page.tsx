@@ -233,7 +233,7 @@ export default function PayrollRunsPage() {
   return (
     <PageShell
       title="Payroll runs"
-      description="Compute, check, approve & lock, then publish a month's pay. Nothing is locked without a second person's sign-off. Reimbursements are paid in their own runs, below."
+      description="Compute, check, approve & lock, then publish a month's pay. Reimbursements are paid in their own runs, below."
       actions={<CreateRunDialog onCreated={(run) => router.push(`/payroll/runs/${run.id}`)} />}
     >
       <PayslipProtectionSwitch />

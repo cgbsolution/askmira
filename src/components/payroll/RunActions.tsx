@@ -79,9 +79,7 @@ export function RunActions({
       ? "Acknowledge every variance first."
       : run.review_flags.length > 0
         ? "Resolve the review flags and recompute first."
-        : !run.caller_may_approve
-          ? "You computed this run, so someone else approves and locks it."
-          : null;
+        : null;
 
   return (
     <div className="flex flex-wrap items-center gap-2">

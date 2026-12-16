@@ -52,7 +52,7 @@ export function UnlockRunDialog({
           attendance, recompute or delete it. Every loan EMI, adjustment, arrear, bonus and
           overtime this run had marked as paid is due again until it is locked again. Payslips
           cannot be published, and the run cannot be marked paid, until it is approved and locked
-          again by someone other than whoever recomputes it.
+          again.
         </>
       }
       confirmLabel="Unlock run"
