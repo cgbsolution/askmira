@@ -165,7 +165,12 @@ function validate(values: Values, isCreate: boolean, record?: EmployeeRecord): R
       errors.date_of_exit = "This day is still ahead: set the status to On notice now, and to Exited on or after it.";
     }
   }
-  if (isCreate && !/^[A-Za-z0-9_\-/]+$/.test(values.employee_code.trim())) {
+  const code = values.employee_code.trim();
+  if (!code) {
+    errors.employee_code = "An employee code is required.";
+  } else if (code.length > 32) {
+    errors.employee_code = "At most 32 characters.";
+  } else if (!/^[A-Za-z0-9_\-/]+$/.test(code)) {
     errors.employee_code = "Letters, digits, - _ and / only.";
   }
   if (!values.first_name.trim()) errors.first_name = "A first name is required.";
@@ -273,8 +278,9 @@ export function EmployeeForm({
     if (record) {
       const before = toPayload(toValues(record), record.manager_id, record.dotted_line_manager_id ?? null, record);
       body = Object.fromEntries(
+        // The code too: sent only when it changed, like every other field.
         Object.entries(payload).filter(
-          ([key, value]) => key !== "employee_code" && before[key as keyof EmployeeInput] !== value,
+          ([key, value]) => before[key as keyof EmployeeInput] !== value,
         ),
       ) as EmployeeInput;
       if (JSON.stringify(filled) !== JSON.stringify(record.custom_fields ?? {})) body.custom_fields = filled;
@@ -349,8 +355,9 @@ export function EmployeeForm({
         <p className="text-sm font-semibold text-foreground">Identity</p>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {textField("employee_code", "Employee code", {
-            disabled: !isCreate,
-            hint: isCreate ? undefined : "The code cannot change once issued.",
+            hint: isCreate
+              ? undefined
+              : "Must be unique. Punch devices, imports and SSO that match people by code need the new one.",
           })}
           {textField("first_name", "First name")}
           {textField("last_name", "Last name", { optional: true })}
