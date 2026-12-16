@@ -224,8 +224,9 @@ export const NAV: NavSection[] = [
       { name: "Add employees", path: "/onboarding/new", roles: HR },
       { name: "New joiners", path: "/onboarding/plans", roles: HR },
       { name: "Checklists", path: "/onboarding/templates", roles: HR },
-      // HR see their own onboarding, while they have one, on Home.
-      { name: "My onboarding", path: "/onboarding", roles: ["employee"], self: true },
+      // Everyone with an employee record, HR and admins included: an admin who
+      // is also a new joiner has their own checklist to work through here.
+      { name: "My onboarding", path: "/onboarding", roles: EVERYONE, self: true },
       { name: "My tasks", path: "/onboarding/tasks", roles: EVERYONE },
       // Each joiner's record has Assets and Documents tabs; these pages do the
       // same for anyone, and stay reachable without a place in the menu.
