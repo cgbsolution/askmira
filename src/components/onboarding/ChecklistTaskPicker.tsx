@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/context/AuthContext";
-import type { OnboardingTemplateTask } from "@/lib/types/onboarding";
+import type { OnboardingOwnerType, OnboardingTemplateTask } from "@/lib/types/onboarding";
 
 interface ChecklistTaskPickerProps {
   /** The chosen checklist's tasks, in its order. */
@@ -19,6 +19,9 @@ interface ChecklistTaskPickerProps {
   idPrefix?: string;
 }
 
+/** The order the owners' groups are shown in: the joiner's own work first. */
+const OWNER_ORDER: OnboardingOwnerType[] = ["new_joiner", "hr", "it", "finance", "manager", "buddy"];
+
 function dueLabel(days: number): string {
   if (days === 0) return "on joining day";
   const n = Math.abs(days);
@@ -28,10 +31,12 @@ function dueLabel(days: number): string {
 }
 
 /**
- * The checklist's tasks with a tick each, all ticked to start with. HR unticks what
- * does not apply to this joiner (a laptop for a rehire who has one, a fresher's
- * previous-employment documents); only ticked tasks go on their plan. With CGB
- * Helpdesk linked, each ticked IT task becomes its own helpdesk ticket.
+ * The checklist's tasks grouped by who does them (New joiner, HR, IT…), with a
+ * tick each, all ticked to start with. A group's own tick turns all of its tasks
+ * on or off. HR unticks what does not apply to this joiner (a laptop for a
+ * rehire who has one, a fresher's previous-employment documents); only ticked
+ * tasks go on their plan. With CGB Helpdesk linked, each ticked IT task becomes
+ * its own helpdesk ticket.
  */
 export function ChecklistTaskPicker({
   tasks,
@@ -43,14 +48,23 @@ export function ChecklistTaskPicker({
   const helpdesk = Boolean(tenant?.linked_products?.helpdesk);
   const ordered = [...tasks].sort((a, b) => a.sort_order - b.sort_order);
   const left = new Set(skipped);
-  const kept = ordered.length - ordered.filter((task) => left.has(task.id)).length;
+  const kept = ordered.filter((task) => !left.has(task.id)).length;
   const tickets = ordered.filter((task) => task.owner_type === "it" && !left.has(task.id)).length;
+  const groups = OWNER_ORDER.map((owner) => ({
+    owner,
+    tasks: ordered.filter((task) => task.owner_type === owner),
+  })).filter((group) => group.tasks.length > 0);
 
-  const toggle = (id: string, on: boolean) => {
-    const next = new Set(left);
-    if (on) next.delete(id);
-    else next.add(id);
+  const save = (next: Set<string>) =>
     onChange(ordered.filter((task) => next.has(task.id)).map((task) => task.id));
+
+  const toggle = (ids: string[], on: boolean) => {
+    const next = new Set(left);
+    for (const id of ids) {
+      if (on) next.delete(id);
+      else next.add(id);
+    }
+    save(next);
   };
 
   return (
@@ -72,44 +86,82 @@ export function ChecklistTaskPicker({
           </Button>
         )}
       </div>
-      <ul className="grid gap-1">
-        {ordered.map((task) => {
-          const id = `${idPrefix}-${task.id}`;
-          const on = !left.has(task.id);
-          const lastOne = on && kept === 1;
+
+      <div className="grid gap-3">
+        {groups.map((group) => {
+          const groupId = `${idPrefix}-owner-${group.owner}`;
+          const ids = group.tasks.map((task) => task.id);
+          const on = ids.filter((id) => !left.has(id)).length;
+          const state = on === ids.length ? true : on === 0 ? false : "indeterminate";
+          // Unticking this whole group must still leave a task somewhere.
+          const groupLocked = on > 0 && kept - on === 0;
+          const isIt = group.owner === "it";
           return (
-            <li key={task.id} className="flex items-start gap-3 rounded-lg px-2 py-1.5 hover:bg-muted/50">
-              <Checkbox
-                id={id}
-                checked={on}
-                disabled={lastOne}
-                onCheckedChange={(value) => toggle(task.id, value === true)}
-                className="mt-0.5"
-              />
-              <div className="grid min-w-0 flex-1 gap-0.5">
-                <Label
-                  htmlFor={id}
-                  className={on ? "font-normal" : "font-normal text-muted-foreground line-through"}
-                >
-                  {task.title}
+            <section key={group.owner} className="grid gap-1 rounded-lg border bg-muted/20 p-2">
+              <div className="flex flex-wrap items-center gap-3 px-2 py-1">
+                <Checkbox
+                  id={groupId}
+                  checked={state}
+                  disabled={groupLocked}
+                  onCheckedChange={() => toggle(ids, state !== true)}
+                />
+                <Label htmlFor={groupId} className="font-medium">
+                  {OWNER_LABELS[group.owner]}
                 </Label>
-                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  <span>{OWNER_LABELS[task.owner_type]}</span>
-                  <span aria-hidden>·</span>
-                  <span>{dueLabel(task.due_offset_days)}</span>
-                  {task.is_mandatory && <Badge variant="outline">Required</Badge>}
-                  {helpdesk && task.owner_type === "it" && on && (
-                    <span className="inline-flex items-center gap-1">
-                      <Ticket className="size-3" aria-hidden />
-                      Helpdesk ticket
-                    </span>
-                  )}
-                </p>
+                <span className="text-xs text-muted-foreground">
+                  {on} of {pluralCount(ids.length, "task")}
+                </span>
+                {helpdesk && isIt && on > 0 && (
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <Ticket className="size-3" aria-hidden />
+                    {pluralCount(on, "helpdesk ticket")}
+                  </span>
+                )}
               </div>
-            </li>
+              <ul className="grid gap-0.5 pl-7">
+                {group.tasks.map((task) => {
+                  const id = `${idPrefix}-${task.id}`;
+                  const ticked = !left.has(task.id);
+                  return (
+                    <li
+                      key={task.id}
+                      className="flex items-start gap-3 rounded-md px-2 py-1.5 hover:bg-muted/50"
+                    >
+                      <Checkbox
+                        id={id}
+                        checked={ticked}
+                        disabled={ticked && kept === 1}
+                        onCheckedChange={(value) => toggle([task.id], value === true)}
+                        className="mt-0.5"
+                      />
+                      <div className="grid min-w-0 flex-1 gap-0.5">
+                        <Label
+                          htmlFor={id}
+                          className={
+                            ticked ? "font-normal" : "font-normal text-muted-foreground line-through"
+                          }
+                        >
+                          {task.title}
+                        </Label>
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                          <span>{dueLabel(task.due_offset_days)}</span>
+                          {task.is_mandatory && <Badge variant="outline">Required</Badge>}
+                          {helpdesk && isIt && ticked && (
+                            <span className="inline-flex items-center gap-1">
+                              <Ticket className="size-3" aria-hidden />
+                              Helpdesk ticket
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
           );
         })}
-      </ul>
+      </div>
     </div>
   );
 }
