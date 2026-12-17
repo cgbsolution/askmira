@@ -103,6 +103,8 @@ export interface PlanCreateInput {
   template_id: string;
   buddy_employee_id: string | null;
   joining_date: string | null;
+  /** The checklist's tasks HR unticked for this joiner (template task ids). */
+  skip_task_ids?: string[];
 }
 
 /** A new joiner in one go: their record, checklist and login (`POST /onboarding/joiners`). */
@@ -116,6 +118,8 @@ export interface JoinerCreateInput {
   /** Null adds the person without starting a checklist. */
   template_id: string | null;
   buddy_employee_id: string | null;
+  /** The checklist's tasks HR unticked for this joiner (template task ids). */
+  skip_task_ids?: string[];
   /** Admins only. */
   create_login: boolean;
   send_welcome_email: boolean;

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 import { DatePicker } from "@/components/common/DatePicker";
 import { FormField } from "@/components/common/FormField";
+import { ChecklistTaskPicker } from "@/components/onboarding/ChecklistTaskPicker";
 import { pluralCount, useOnboardingRoles } from "@/components/onboarding/shared";
 import { apiErrorMessage, InlineProblem } from "@/components/payroll-ops/shared";
 import { EmployeePicker, type PickedEmployee } from "@/components/people/EmployeePicker";
@@ -53,6 +54,7 @@ export function StartOnboardingDialog({
   const [employee, setEmployee] = useState<PickedEmployee | null>(null);
   const [templateId, setTemplateId] = useState("");
   const [buddy, setBuddy] = useState<PickedEmployee | null>(null);
+  const [skipTaskIds, setSkipTaskIds] = useState<string[]>([]);
   const [joiningDate, setJoiningDate] = useState("");
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +74,7 @@ export function StartOnboardingDialog({
     setEmployee(null);
     setTemplateId("");
     setBuddy(null);
+    setSkipTaskIds([]);
     setJoiningDate("");
     setTouched(false);
     setError(null);
@@ -85,6 +88,7 @@ export function StartOnboardingDialog({
       template_id: chosen.id,
       buddy_employee_id: buddy?.id ?? null,
       joining_date: joiningDate || null,
+      skip_task_ids: skipTaskIds.filter((id) => chosen.tasks.some((task) => task.id === id)),
     };
     setIsSubmitting(true);
     setError(null);
@@ -115,7 +119,7 @@ export function StartOnboardingDialog({
           <Rocket /> Start checklist
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Start a checklist for someone already added</DialogTitle>
           <DialogDescription>
@@ -153,7 +157,7 @@ export function StartOnboardingDialog({
               label="Checklist"
               hint={
                 chosen
-                  ? `${pluralCount(chosen.task_count, "task")}${chosen.department_name ? ` · for ${chosen.department_name}` : ""}${chosen.location_name ? ` · at ${chosen.location_name}` : ""}`
+                  ? `${pluralCount(chosen.task_count - skipTaskIds.length, "task")}${chosen.department_name ? ` · for ${chosen.department_name}` : ""}${chosen.location_name ? ` · at ${chosen.location_name}` : ""}`
                   : undefined
               }
               error={touched && !chosen ? "Choose a checklist." : null}
@@ -161,7 +165,10 @@ export function StartOnboardingDialog({
               <Select
                 value={templateId}
                 disabled={isSubmitting || templates.isLoading}
-                onValueChange={setTemplateId}
+                onValueChange={(value) => {
+                  setTemplateId(value);
+                  setSkipTaskIds([]);
+                }}
               >
                 <SelectTrigger id="onboarding-template" className="w-full">
                   <SelectValue
@@ -178,6 +185,15 @@ export function StartOnboardingDialog({
                 </SelectContent>
               </Select>
             </FormField>
+
+            {chosen && chosen.tasks.length > 0 && (
+              <ChecklistTaskPicker
+                tasks={chosen.tasks}
+                skipped={skipTaskIds}
+                onChange={setSkipTaskIds}
+                idPrefix="onboarding-task"
+              />
+            )}
 
             <FormField
               htmlFor="onboarding-buddy"

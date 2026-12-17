@@ -21,6 +21,7 @@ import { weeklyOffLabel } from "@/components/attendance/shared";
 import { layersText } from "@/components/time/ProjectHolidayCalendar";
 import { DatePicker } from "@/components/common/DatePicker";
 import { FormField } from "@/components/common/FormField";
+import { ChecklistTaskPicker } from "@/components/onboarding/ChecklistTaskPicker";
 import { LinkedCandidateSearch } from "@/components/onboarding/joining/LinkedCandidateSearch";
 import { pluralCount } from "@/components/onboarding/shared";
 import {
@@ -179,6 +180,8 @@ export function JoinerWizard({
   const [billing, setBilling] = useState<BillingValues>(EMPTY_BILLING);
   const [templateId, setTemplateId] = useState<string | null>(null);
   const [buddy, setBuddy] = useState<PickedEmployee | null>(null);
+  // The chosen checklist's tasks HR unticked for this joiner; cleared on a new checklist.
+  const [skipTaskIds, setSkipTaskIds] = useState<string[]>([]);
   const [createLogin, setCreateLogin] = useState(true);
   const [sendWelcome, setSendWelcome] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -434,6 +437,9 @@ export function JoinerWizard({
       },
       template_id: chosen?.id ?? null,
       buddy_employee_id: chosen ? (buddy?.id ?? null) : null,
+      skip_task_ids: chosen
+        ? skipTaskIds.filter((id) => chosen.tasks.some((task) => task.id === id))
+        : [],
       create_login: isAdmin && createLogin,
       send_welcome_email: sendWelcome,
       shift_id: fromSelect(shiftId),
@@ -884,7 +890,7 @@ export function JoinerWizard({
               label="Onboarding checklist"
               hint={
                 chosen
-                  ? `${pluralCount(chosen.task_count, "task")}, dated from ${formatDay(values.date_of_joining, true)}. The joiner, manager, buddy and task owners are each told what is theirs.`
+                  ? `${pluralCount(chosen.task_count - skipTaskIds.length, "task")}, dated from ${formatDay(values.date_of_joining, true)}. The joiner, manager, buddy and task owners are each told what is theirs.`
                   : recentJoiner
                     ? "No checklist: the record is added, nothing else starts."
                     : "They joined a while ago, so no checklist is suggested."
@@ -895,6 +901,7 @@ export function JoinerWizard({
                 disabled={templates.isLoading}
                 onValueChange={(v) => {
                   setTemplateId(v);
+                  setSkipTaskIds([]);
                   if (v === NONE) setBuddy(null);
                 }}
               >
@@ -929,6 +936,15 @@ export function JoinerWizard({
               </FormField>
             )}
           </div>
+
+          {chosen && chosen.tasks.length > 0 && (
+            <ChecklistTaskPicker
+              tasks={chosen.tasks}
+              skipped={skipTaskIds}
+              onChange={setSkipTaskIds}
+              idPrefix="joiner-task"
+            />
+          )}
 
           {templates.data !== null && active.length === 0 && (
             <p className="text-sm text-muted-foreground">
