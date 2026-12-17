@@ -311,7 +311,9 @@ export function TaskDocumentButton({ task }: { task: OnboardingTask }) {
       }}
     >
       {isBusy ? <Loader2 className="animate-spin" /> : <Download />}
-      {task.document_title ?? "Uploaded document"}
+      {/* The document's title repeats the task's ("Upload your PAN card"), which
+          read like an instruction; the link only downloads what was uploaded. */}
+      Download uploaded file
     </Button>
   );
 }
