@@ -16,7 +16,7 @@ import { formatDate } from "@/lib/utils";
 
 /**
  * Documents → Templates → Joining forms: the forms new joiners fill in from
- * the link HR emails them (Onboarding → Add employees → Joining forms).
+ * the link HR emails them (Onboarding → Joining forms).
  */
 export function JoiningTemplatesPanel() {
   const [showAll, setShowAll] = useState(false);

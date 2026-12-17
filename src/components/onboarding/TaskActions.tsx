@@ -1,6 +1,15 @@
 "use client";
 
-import { Check, Download, FileText, Loader2, ShieldCheck, Upload, X } from "lucide-react";
+import {
+  Check,
+  Download,
+  FileText,
+  Loader2,
+  RotateCcw,
+  ShieldCheck,
+  Upload,
+  X,
+} from "lucide-react";
 import React, { useState } from "react";
 import { toast } from "sonner";
 
@@ -50,20 +59,24 @@ export function TaskActions({
 }) {
   const [open, setOpen] = useState(false);
 
-  if (!task.can_complete) return null;
+  // HR rejected the file this task collected: the upload opens again.
+  const reupload = !task.can_complete && Boolean(task.can_reupload);
+  if (!task.can_complete && !reupload) return null;
 
-  if (task.task_type === "form" && task.form_code) {
+  if (!reupload && task.task_type === "form" && task.form_code) {
     return <FormTaskAction task={task} onChanged={onChanged} size={size} />;
   }
 
-  const label =
-    task.task_type === "document_upload"
+  const label = reupload
+    ? "Re-upload"
+    : task.task_type === "document_upload"
       ? "Upload"
       : task.task_type === "acknowledge_policy"
         ? "Acknowledge"
         : "Mark done";
-  const Icon =
-    task.task_type === "document_upload"
+  const Icon = reupload
+    ? RotateCcw
+    : task.task_type === "document_upload"
       ? Upload
       : task.task_type === "acknowledge_policy"
         ? ShieldCheck
@@ -73,7 +86,7 @@ export function TaskActions({
     <>
       <Button
         size={size}
-        variant={task.is_overdue ? "accent" : "default"}
+        variant={task.is_overdue || reupload ? "accent" : "default"}
         onClick={(event) => {
           event.stopPropagation();
           setOpen(true);
@@ -84,6 +97,7 @@ export function TaskActions({
       {open && (
         <CompleteTaskDialog
           task={task}
+          reupload={reupload}
           onClose={() => setOpen(false)}
           onDone={(next) => {
             setOpen(false);
@@ -97,10 +111,13 @@ export function TaskActions({
 
 function CompleteTaskDialog({
   task,
+  reupload = false,
   onClose,
   onDone,
 }: {
   task: OnboardingTask;
+  /** A replacement for a file HR rejected, rather than the first upload. */
+  reupload?: boolean;
   onClose: () => void;
   onDone: (task: OnboardingTask) => void;
 }) {
@@ -114,7 +131,7 @@ function CompleteTaskDialog({
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
-  const isUpload = task.task_type === "document_upload";
+  const isUpload = reupload || task.task_type === "document_upload";
   const isAck = task.task_type === "acknowledge_policy";
   const blocked = (isUpload && (!file || Boolean(fileProblem))) || (isAck && !accepted);
 
@@ -129,7 +146,9 @@ function CompleteTaskDialog({
         const form = new FormData();
         form.append("file", file);
         next = await post<OnboardingTask>(`/onboarding/tasks/${task.id}/document`, form);
-        toast.success(`${task.title}: uploaded`);
+        toast.success(
+          reupload ? `${task.title}: uploaded again, sent to HR` : `${task.title}: uploaded`,
+        );
       } else {
         next = await post<OnboardingTask>(`/onboarding/tasks/${task.id}/complete`, {
           note: note.trim() || null,
@@ -148,17 +167,22 @@ function CompleteTaskDialog({
     <Dialog open onOpenChange={(next) => !next && !isBusy && onClose()}>
       <DialogContent className="sm:max-w-md" onClick={(event) => event.stopPropagation()}>
         <DialogHeader>
-          <DialogTitle>{task.title}</DialogTitle>
+          <DialogTitle>{reupload ? `Upload again: ${task.title}` : task.title}</DialogTitle>
           <DialogDescription>
-            {isUpload
-              ? `A PDF, PNG or JPEG, up to ${limit.label}. It is filed in the document vault under ${documentTypeLabel(task.document_type).toLowerCase()}, where HR verifies it.`
-              : isAck
-                ? "Only you can give this acknowledgement. It is recorded with your name and the time."
-                : "Mark this task done. A note helps whoever reads the checklist next."}
+            {reupload
+              ? `HR rejected the last file. Upload a corrected PDF, PNG or JPEG, up to ${limit.label}; it replaces the rejected file and goes back to HR to verify.`
+              : isUpload
+                ? `A PDF, PNG or JPEG, up to ${limit.label}. It is filed in the document vault under ${documentTypeLabel(task.document_type).toLowerCase()}, where HR verifies it.`
+                : isAck
+                  ? "Only you can give this acknowledgement. It is recorded with your name and the time."
+                  : "Mark this task done. A note helps whoever reads the checklist next."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-4">
+          {reupload && task.document_verification_note && (
+            <InlineProblem>Why it was rejected: {task.document_verification_note}</InlineProblem>
+          )}
           {task.description && (
             <p className="rounded-md bg-muted/60 px-3 py-2 text-sm text-muted-foreground">
               {task.description}
@@ -253,7 +277,7 @@ function CompleteTaskDialog({
           </Button>
           <Button disabled={isBusy} onClick={() => void submit()}>
             {isBusy && <Loader2 className="animate-spin" />}
-            {isUpload ? "Upload" : isAck ? "Acknowledge" : "Mark done"}
+            {reupload ? "Upload again" : isUpload ? "Upload" : isAck ? "Acknowledge" : "Mark done"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -287,7 +311,9 @@ export function TaskDocumentButton({ task }: { task: OnboardingTask }) {
       }}
     >
       {isBusy ? <Loader2 className="animate-spin" /> : <Download />}
-      {task.document_title ?? "Uploaded document"}
+      {/* The document's title repeats the task's ("Upload your PAN card"), which
+          read like an instruction; the link only downloads what was uploaded. */}
+      Download uploaded file
     </Button>
   );
 }

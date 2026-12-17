@@ -1,7 +1,9 @@
 "use client";
 
+import { BadgeCheck, Clock, XCircle } from "lucide-react";
 import React from "react";
 
+import { HelpdeskTicket, withoutHelpdeskNotes } from "@/components/onboarding/HelpdeskTicket";
 import {
   dayOrDash,
   ownerLine,
@@ -36,6 +38,7 @@ export function TaskRow({
   className?: string;
 }) {
   const resolved = task.status !== "pending";
+  const instructions = withoutHelpdeskNotes(task.description);
   return (
     <li
       className={cn(
@@ -68,8 +71,8 @@ export function TaskRow({
               <span className="ml-1.5 text-xs font-normal text-muted-foreground">(optional)</span>
             )}
           </p>
-          {task.description && !resolved && (
-            <p className="mt-0.5 text-xs text-muted-foreground">{task.description}</p>
+          {instructions && !resolved && (
+            <p className="mt-0.5 text-xs text-muted-foreground">{instructions}</p>
           )}
           <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span className="tabular-nums">Due {dayOrDash(task.due_date)}</span>
@@ -87,6 +90,8 @@ export function TaskRow({
             </p>
           )}
           {showDocument && <TaskDocumentButton task={task} />}
+          <DocumentVerdict task={task} />
+          <HelpdeskTicket task={task} onChanged={onChanged} />
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2 pl-11 sm:pl-0">
@@ -96,6 +101,43 @@ export function TaskRow({
       </div>
     </li>
   );
+}
+
+/**
+ * HR's verdict on the file a document task collected, from the vault. A
+ * rejection says why, so the person knows what to upload instead.
+ */
+function DocumentVerdict({ task }: { task: OnboardingTask }) {
+  if (!task.document_id) return null;
+  switch (task.document_verification_status) {
+    case "rejected":
+      return (
+        <p className="mt-1 flex items-start gap-1.5 text-xs text-destructive">
+          <XCircle className="mt-px size-3.5 shrink-0" />
+          <span>
+            Rejected by HR
+            {task.document_verification_note && (
+              <span className="text-foreground"> — {task.document_verification_note}</span>
+            )}
+            {task.can_reupload && <span> Upload a corrected file.</span>}
+          </span>
+        </p>
+      );
+    case "pending":
+      return (
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Clock className="size-3.5 shrink-0" /> Waiting for HR to verify
+        </p>
+      );
+    case "verified":
+      return (
+        <p className="mt-1 flex items-center gap-1.5 text-xs text-success">
+          <BadgeCheck className="size-3.5 shrink-0" /> Verified by HR
+        </p>
+      );
+    default:
+      return null;
+  }
 }
 
 /** Tasks grouped by phase — before joining, the first week, later — in date order. */

@@ -103,6 +103,8 @@ export interface PlanCreateInput {
   template_id: string;
   buddy_employee_id: string | null;
   joining_date: string | null;
+  /** The checklist's tasks HR unticked for this joiner (template task ids). */
+  skip_task_ids?: string[];
 }
 
 /** A new joiner in one go: their record, checklist and login (`POST /onboarding/joiners`). */
@@ -116,6 +118,8 @@ export interface JoinerCreateInput {
   /** Null adds the person without starting a checklist. */
   template_id: string | null;
   buddy_employee_id: string | null;
+  /** The checklist's tasks HR unticked for this joiner (template task ids). */
+  skip_task_ids?: string[];
   /** Admins only. */
   create_login: boolean;
   send_welcome_email: boolean;
@@ -178,6 +182,8 @@ export interface OnboardingPlan {
   created_at: string;
 }
 
+export type DocumentVerificationStatus = "not_required" | "pending" | "verified" | "rejected";
+
 export interface OnboardingTask {
   id: string;
   plan_id: string;
@@ -202,10 +208,24 @@ export interface OnboardingTask {
   form_code?: string | null;
   form_letter_id?: string | null;
   document_title: string | null;
+  /** HR's verdict on the uploaded file, from the document vault. */
+  document_verification_status?: DocumentVerificationStatus | null;
+  /** Why HR rejected it (always given on a rejection). */
+  document_verification_note?: string | null;
   /** Whether the caller may mark it done (or upload for it). */
   can_complete: boolean;
+  /** Whether the caller may upload a replacement for a document HR rejected. */
+  can_reupload?: boolean;
   /** Whether the caller may skip, reassign or re-date it (HR). */
   can_manage: boolean;
+  /** An IT task's CGB Helpdesk ticket: sent, failed, or never sent (null). */
+  helpdesk_state?: "sent" | "failed" | null;
+  /** The ticket's number in the helpdesk, once sent. */
+  helpdesk_ticket?: string | null;
+  /** Why the helpdesk did not take it. */
+  helpdesk_problem?: string | null;
+  /** Whether the caller may send it to the helpdesk now (HR). */
+  can_send_to_helpdesk?: boolean;
 }
 
 export interface OnboardingPlanDetail extends OnboardingPlan {

@@ -84,11 +84,12 @@ const STATE_BADGE: Record<JoiningState, React.ComponentProps<typeof Badge>["vari
 };
 
 /**
- * Onboarding → Add employees → Joining forms.
+ * Onboarding → Joining forms.
  *
  * HR sends the joining form to a new joiner's email, with people copied on
  * the answers. The joiner fills it from the link without signing in; when it
- * comes back, "Add as joiner" opens the one-person form already filled.
+ * comes back, "Add as joiner" opens Add employees' one-person form already
+ * filled.
  */
 export function JoiningFormsPanel({ onAddAsJoiner }: { onAddAsJoiner: (prefill: JoiningPrefill) => void }) {
   const { tenant } = useAuth();
