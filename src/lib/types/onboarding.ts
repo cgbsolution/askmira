@@ -218,6 +218,14 @@ export interface OnboardingTask {
   can_reupload?: boolean;
   /** Whether the caller may skip, reassign or re-date it (HR). */
   can_manage: boolean;
+  /** An IT task's CGB Helpdesk ticket: sent, failed, or never sent (null). */
+  helpdesk_state?: "sent" | "failed" | null;
+  /** The ticket's number in the helpdesk, once sent. */
+  helpdesk_ticket?: string | null;
+  /** Why the helpdesk did not take it. */
+  helpdesk_problem?: string | null;
+  /** Whether the caller may send it to the helpdesk now (HR). */
+  can_send_to_helpdesk?: boolean;
 }
 
 export interface OnboardingPlanDetail extends OnboardingPlan {
