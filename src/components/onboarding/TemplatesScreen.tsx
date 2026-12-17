@@ -17,9 +17,8 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DataPanel } from "@/components/common/DataPanel";
 import { PageShell } from "@/components/common/PageShell";
-import { groupByOwner } from "@/components/onboarding/ChecklistTaskPicker";
 import { ChecklistTasksByOwner } from "@/components/onboarding/ChecklistTasksByOwner";
-import { OWNER_LABELS, pluralCount } from "@/components/onboarding/shared";
+import { pluralCount } from "@/components/onboarding/shared";
 import { TemplateEditor } from "@/components/onboarding/TemplateEditor";
 import { ForbiddenState, toastApiError } from "@/components/payroll-ops/shared";
 import { Badge } from "@/components/ui/badge";
@@ -136,11 +135,7 @@ export function TemplatesScreen() {
             </TableHeader>
             <TableBody>
               {rows.map((row) => {
-                const before = row.tasks.filter((task) => task.due_offset_days < 0).length;
                 const isOpen = openId === row.id;
-                const owners = groupByOwner(row.tasks)
-                  .map((group) => `${OWNER_LABELS[group.owner]} ${group.tasks.length}`)
-                  .join(" · ");
                 return (
                   <React.Fragment key={row.id}>
                   <TableRow>
@@ -176,16 +171,6 @@ export function TemplatesScreen() {
                         {isOpen ? <ChevronDown /> : <ChevronRight />}
                         {pluralCount(row.task_count, "task")}
                       </Button>
-                      {owners && (
-                        <span className="block text-xs whitespace-normal text-muted-foreground">
-                          {owners}
-                        </span>
-                      )}
-                      {before > 0 && (
-                        <span className="block text-xs text-muted-foreground">
-                          {before} before joining
-                        </span>
-                      )}
                     </TableCell>
                     <TableCell className="tabular-nums">
                       {row.plan_count > 0 ? pluralCount(row.plan_count, "plan") : "—"}
