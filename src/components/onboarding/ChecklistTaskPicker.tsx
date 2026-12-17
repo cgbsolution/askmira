@@ -22,7 +22,18 @@ interface ChecklistTaskPickerProps {
 /** The order the owners' groups are shown in: the joiner's own work first. */
 const OWNER_ORDER: OnboardingOwnerType[] = ["new_joiner", "hr", "it", "finance", "manager", "buddy"];
 
-function dueLabel(days: number): string {
+/** A checklist's tasks in its order, grouped by who does them; empty owners left out. */
+export function groupByOwner(
+  tasks: OnboardingTemplateTask[],
+): { owner: OnboardingOwnerType; tasks: OnboardingTemplateTask[] }[] {
+  const ordered = [...tasks].sort((a, b) => a.sort_order - b.sort_order);
+  return OWNER_ORDER.map((owner) => ({
+    owner,
+    tasks: ordered.filter((task) => task.owner_type === owner),
+  })).filter((group) => group.tasks.length > 0);
+}
+
+export function dueLabel(days: number): string {
   if (days === 0) return "on joining day";
   const n = Math.abs(days);
   return days < 0
@@ -50,10 +61,7 @@ export function ChecklistTaskPicker({
   const left = new Set(skipped);
   const kept = ordered.filter((task) => !left.has(task.id)).length;
   const tickets = ordered.filter((task) => task.owner_type === "it" && !left.has(task.id)).length;
-  const groups = OWNER_ORDER.map((owner) => ({
-    owner,
-    tasks: ordered.filter((task) => task.owner_type === owner),
-  })).filter((group) => group.tasks.length > 0);
+  const groups = groupByOwner(ordered);
 
   const save = (next: Set<string>) =>
     onChange(ordered.filter((task) => next.has(task.id)).map((task) => task.id));

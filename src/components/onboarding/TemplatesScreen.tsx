@@ -1,13 +1,25 @@
 "use client";
 
-import { ClipboardList, Loader2, Pencil, Plus, Sparkles, Star, Trash2 } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  ClipboardList,
+  Loader2,
+  Pencil,
+  Plus,
+  Sparkles,
+  Star,
+  Trash2,
+} from "lucide-react";
 import React, { useState } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { DataPanel } from "@/components/common/DataPanel";
 import { PageShell } from "@/components/common/PageShell";
-import { pluralCount } from "@/components/onboarding/shared";
+import { groupByOwner } from "@/components/onboarding/ChecklistTaskPicker";
+import { ChecklistTasksByOwner } from "@/components/onboarding/ChecklistTasksByOwner";
+import { OWNER_LABELS, pluralCount } from "@/components/onboarding/shared";
 import { TemplateEditor } from "@/components/onboarding/TemplateEditor";
 import { ForbiddenState, toastApiError } from "@/components/payroll-ops/shared";
 import { Badge } from "@/components/ui/badge";
@@ -36,6 +48,8 @@ export function TemplatesScreen() {
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<OnboardingTemplate | null>(null);
   const [isBuilding, setIsBuilding] = useState(false);
+  // The checklist whose tasks are shown, grouped by owner, under its row.
+  const [openId, setOpenId] = useState<string | null>(null);
   const rows = query.data ?? [];
   const forbidden = query.error?.status === 403;
 
@@ -123,8 +137,13 @@ export function TemplatesScreen() {
             <TableBody>
               {rows.map((row) => {
                 const before = row.tasks.filter((task) => task.due_offset_days < 0).length;
+                const isOpen = openId === row.id;
+                const owners = groupByOwner(row.tasks)
+                  .map((group) => `${OWNER_LABELS[group.owner]} ${group.tasks.length}`)
+                  .join(" · ");
                 return (
-                  <TableRow key={row.id}>
+                  <React.Fragment key={row.id}>
+                  <TableRow>
                     <TableCell className="max-w-md">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-medium text-foreground">{row.name}</span>
@@ -145,7 +164,23 @@ export function TemplatesScreen() {
                       )}
                     </TableCell>
                     <TableCell className="tabular-nums">
-                      <span className="block">{row.task_count}</span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-2 h-auto px-2 py-1"
+                        aria-expanded={isOpen}
+                        aria-controls={`checklist-tasks-${row.id}`}
+                        disabled={row.tasks.length === 0}
+                        onClick={() => setOpenId(isOpen ? null : row.id)}
+                      >
+                        {isOpen ? <ChevronDown /> : <ChevronRight />}
+                        {pluralCount(row.task_count, "task")}
+                      </Button>
+                      {owners && (
+                        <span className="block text-xs whitespace-normal text-muted-foreground">
+                          {owners}
+                        </span>
+                      )}
                       {before > 0 && (
                         <span className="block text-xs text-muted-foreground">
                           {before} before joining
@@ -187,6 +222,18 @@ export function TemplatesScreen() {
                       </div>
                     </TableCell>
                   </TableRow>
+                  {isOpen && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell
+                        colSpan={5}
+                        id={`checklist-tasks-${row.id}`}
+                        className="bg-muted/30 whitespace-normal"
+                      >
+                        <ChecklistTasksByOwner tasks={row.tasks} />
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  </React.Fragment>
                 );
               })}
             </TableBody>
