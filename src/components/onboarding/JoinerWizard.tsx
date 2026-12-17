@@ -160,7 +160,8 @@ export function JoinerWizard({
   const shifts = useApiQuery<Shift[]>("/attendance/shifts");
   const projectShifts = useApiQuery<ProjectShift[]>("/attendance/project-shifts");
   const calendars = useApiQuery<HolidayCalendar[]>(`/leave/holiday-calendars?year=${year}`);
-  const sentBack = useApiQuery<JoiningRequest[]>("/onboarding/joining-forms");
+  // Only the forms sent back: the picker offers nothing else.
+  const sentBack = useApiQuery<JoiningRequest[]>("/onboarding/joining-forms?state=submitted");
   const org = useOrgReference();
   const customFields = useCustomFields();
   // Only what the workspace requires is asked here; the rest is on the profile.
@@ -344,6 +345,8 @@ export function JoinerWizard({
   };
 
   const waitingForms = (sentBack.data ?? []).filter((row) => row.state === "submitted");
+  // Shown while the list loads too, so the form below does not jump when it arrives.
+  const checkingForms = sentBack.isLoading && sentBack.data === null;
   const activeShifts = (shifts.data ?? []).filter((shift) => shift.active);
   const companyDefault = org.entities.find(
     (entity) => entity.id === values.legal_entity_id,
@@ -521,16 +524,22 @@ export function JoinerWizard({
               </AlertDescription>
             </Alert>
           ) : (
-            waitingForms.length > 0 && (
+            (checkingForms || waitingForms.length > 0) && (
               <div className="grid gap-2 rounded-xl border border-dashed p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                 <FormField
                   htmlFor="joiner-form"
                   label="Fill from a joining form"
-                  hint={`${pluralCount(waitingForms.length, "joiner")} sent their joining form back.`}
+                  hint={
+                    checkingForms
+                      ? "Checking for joining forms sent back…"
+                      : `${pluralCount(waitingForms.length, "joiner")} sent their joining form back.`
+                  }
                 >
-                  <Select value={formPick} onValueChange={setFormPick}>
+                  <Select value={formPick} onValueChange={setFormPick} disabled={checkingForms}>
                     <SelectTrigger id="joiner-form" className="w-full">
-                      <SelectValue placeholder="Choose a joining form" />
+                      <SelectValue
+                        placeholder={checkingForms ? "Checking…" : "Choose a joining form"}
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value={NONE}>Choose who</SelectItem>
@@ -546,10 +555,14 @@ export function JoinerWizard({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={formPick === NONE || fillingForm}
+                  disabled={checkingForms || formPick === NONE || fillingForm}
                   onClick={() => void fillFromForm(formPick)}
                 >
-                  {fillingForm ? <Loader2 className="animate-spin" /> : <FileSignature />}
+                  {fillingForm || checkingForms ? (
+                    <Loader2 className="animate-spin" />
+                  ) : (
+                    <FileSignature />
+                  )}
                   Fill from joining form
                 </Button>
               </div>
