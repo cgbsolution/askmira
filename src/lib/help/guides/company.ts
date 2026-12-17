@@ -118,9 +118,33 @@ export const COMPANY_GUIDES: Record<string, PageGuide> = {
     related: [{ label: "Lifecycle events", href: "/people/lifecycle" }],
   },
 
+  "/onboarding/joining": {
+    summary:
+      "Send a new joiner a form to fill in their own details, then add them as an employee from what they sent back.",
+    tasks: [
+      {
+        title: "Have the joiner fill in their own details",
+        steps: [
+          "Type their email (or pick them from AnytimeHire), add anyone to copy, and press Send joining form.",
+          "They fill in the form and attach their documents from the link, without signing in. The people copied, and you, get their answers by email.",
+          "When it shows Sent back, press Add as joiner: Add employees opens with the form filled in for you. Add the employee code, work email and job details, then add them.",
+          "Their addresses, bank account, PAN/UAN/ESI, education and previous job go onto their record, and their documents into their vault waiting for you to verify.",
+        ],
+      },
+    ],
+    tips: [
+      "A joining form link works for 14 days. Send again makes a new link; the old one stops working.",
+      "Change the joining form's questions under Documents → Templates → Joining forms.",
+    ],
+    related: [
+      { label: "Add employees", href: "/onboarding/new" },
+      { label: "New joiners", href: "/onboarding/plans" },
+    ],
+  },
+
   "/onboarding/new": {
     summary:
-      "Add people: one at a time with a short form, many at once from Excel, or from a joining form they fill in themselves.",
+      "Add people: one at a time with a short form, or many at once from Excel. Joining forms have their own page.",
     tasks: [
       {
         title: "Add one person",
@@ -129,15 +153,6 @@ export const COMPANY_GUIDES: Record<string, PageGuide> = {
           "With AnytimeHire linked, search Candidate ID by CAND-00042, a name or an email and press Fill from candidate.",
           "In Job details choose their Week off (the shift's weekly offs, alternate Saturdays included). The holiday calendar follows their project.",
           "Press Add joiner. Their record, checklist and login are created together.",
-        ],
-      },
-      {
-        title: "Have the joiner fill in their own details",
-        steps: [
-          "Open Joining forms, type their email (or pick them from AnytimeHire), add anyone to copy, and press Send joining form.",
-          "They fill in the form and attach their documents from the link, without signing in. The people copied, and you, get their answers by email.",
-          "When it shows Sent back, press Add as joiner: the form is filled in for you. Add the employee code, work email and job details, then add them.",
-          "Their addresses, bank account, PAN/UAN/ESI, education and previous job go onto their record, and their documents into their vault waiting for you to verify.",
         ],
       },
       {
@@ -152,10 +167,9 @@ export const COMPANY_GUIDES: Record<string, PageGuide> = {
     tips: [
       "Employee codes already in AskMiraa are skipped, so a corrected file can be imported again.",
       "A value that fails a check (a mistyped PAN, say) is left out and listed; the rest of the row still comes in.",
-      "A joining form link works for 14 days. Send again makes a new link; the old one stops working.",
-      "Change the joining form's questions under Documents → Templates → Joining forms.",
     ],
     related: [
+      { label: "Joining forms", href: "/onboarding/joining" },
       { label: "New joiners", href: "/onboarding/plans" },
       { label: "Directory", href: "/people" },
     ],

@@ -221,6 +221,9 @@ export const NAV: NavSection[] = [
     // The one place people are added — one at a time or from Excel — and
     // followed through joining. Employees is for people already here.
     pages: [
+      // Sent to a joiner to fill in their own details; "Add as joiner" opens
+      // Add employees filled in from what they sent back.
+      { name: "Joining forms", path: "/onboarding/joining", roles: HR },
       { name: "Add employees", path: "/onboarding/new", roles: HR },
       { name: "New joiners", path: "/onboarding/plans", roles: HR },
       { name: "Checklists", path: "/onboarding/templates", roles: HR },

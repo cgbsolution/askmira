@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 import { PageShell } from "@/components/common/PageShell";
 import { JoinerWizard, type JoinerValues } from "@/components/onboarding/JoinerWizard";
-import { JoiningFormsPanel } from "@/components/onboarding/joining/JoiningFormsPanel";
+import { apiErrorMessage } from "@/components/payroll-ops/shared";
 import { HiredInProductPanel, type LinkedHire } from "@/components/people/HiredInProductPanel";
 import { ImportEmployeesPanel } from "@/components/people/ImportEmployeesPanel";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/context/AuthContext";
+import { get } from "@/lib/api";
 import type { JoiningPrefill } from "@/lib/types/joining";
 
 /** What a hire in AnytimeHire already tells the joining form. */
@@ -47,36 +49,69 @@ function fromForm(prefill: JoiningPrefill): Partial<JoinerValues> {
  * Onboarding → Add employees: the one place people are added. One person goes
  * through a three-step form that creates their record, checklist and login
  * together; many come in from Excel (`?tab=excel`), factoHR's export included.
+ * Joining forms have their own page; their "Add as joiner" lands here with
+ * `?joining=<request id>` and the one-person form starts filled from it.
  */
 export function NewEmployeeView() {
   const router = useRouter();
-  const asked = useSearchParams().get("tab");
+  const params = useSearchParams();
+  const asked = params.get("tab");
+  const joiningId = params.get("joining");
   const { tenant } = useAuth();
   const hireLinked = Boolean(tenant?.linked_products?.interview);
-  const tab =
-    asked === "excel"
-      ? "excel"
-      : asked === "joining"
-        ? "joining"
-        : asked === "hired" && hireLinked
-          ? "hired"
-          : "one";
+  const tab = asked === "excel" ? "excel" : asked === "hired" && hireLinked ? "hired" : "one";
   // A hire picked from AnytimeHire: the form starts with what it knows.
   const [picked, setPicked] = useState<LinkedHire | null>(null);
   // A joining form sent back: the form starts with it, the rest is copied on add.
   const [joining, setJoining] = useState<JoiningPrefill | null>(null);
+  const [joiningProblem, setJoiningProblem] = useState<string | null>(null);
+
+  // The old tab's address (bookmarks, earlier emails) now has its own page.
+  useEffect(() => {
+    if (asked === "joining") router.replace("/onboarding/joining");
+  }, [asked, router]);
+
+  // Arrived from Joining forms → Add as joiner: fetch what they sent back.
+  useEffect(() => {
+    if (!joiningId || joining?.request_id === joiningId) return;
+    let cancelled = false;
+    setJoiningProblem(null);
+    get<JoiningPrefill>(`/onboarding/joining-forms/${encodeURIComponent(joiningId)}/prefill`)
+      .then((prefill) => {
+        if (cancelled) return;
+        setPicked(null);
+        setJoining(prefill);
+      })
+      .catch((error) => {
+        if (!cancelled) setJoiningProblem(apiErrorMessage(error, "That joining form could not be opened."));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [joiningId, joining?.request_id]);
 
   return (
     <PageShell
       title="Add employees"
-      description="One person with a short form, many at once from Excel, or a joining form they fill in themselves."
+      description="One person with a short form, or many at once from Excel."
     >
+      {joiningProblem && (
+        <Alert variant="destructive" className="mb-4">
+          <AlertDescription>
+            {joiningProblem}{" "}
+            <Link href="/onboarding/joining" className="underline">
+              Back to joining forms
+            </Link>
+          </AlertDescription>
+        </Alert>
+      )}
       <Tabs
         value={tab}
         onValueChange={(next) => {
           if (next === "one") {
             setPicked(null);
             setJoining(null);
+            setJoiningProblem(null);
           }
           router.replace(next === "one" ? "/onboarding/new" : `/onboarding/new?tab=${next}`);
         }}
@@ -86,7 +121,6 @@ export function NewEmployeeView() {
           <TabsTrigger value="one">One person</TabsTrigger>
           <TabsTrigger value="excel">Many from Excel</TabsTrigger>
           {hireLinked && <TabsTrigger value="hired">Hired in AnytimeHire</TabsTrigger>}
-          <TabsTrigger value="joining">Joining forms</TabsTrigger>
         </TabsList>
 
         <TabsContent value="one">
@@ -121,16 +155,6 @@ export function NewEmployeeView() {
 
         <TabsContent value="excel">
           <ImportEmployeesPanel />
-        </TabsContent>
-
-        <TabsContent value="joining">
-          <JoiningFormsPanel
-            onAddAsJoiner={(prefill) => {
-              setPicked(null);
-              setJoining(prefill);
-              router.replace("/onboarding/new");
-            }}
-          />
         </TabsContent>
 
         {hireLinked && (
