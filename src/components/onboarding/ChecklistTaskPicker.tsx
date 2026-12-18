@@ -2,6 +2,7 @@
 
 import { Ticket } from "lucide-react";
 
+import { ItItemsEditor, splitItems, takesItems } from "@/components/common/ItItemsEditor";
 import { OWNER_LABELS, pluralCount } from "@/components/onboarding/shared";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,40 @@ interface ChecklistTaskPickerProps {
   /** Ids of the tasks unticked for this joiner. */
   skipped: string[];
   onChange: (skipped: string[]) => void;
+  /** What IT hands over, per IT equipment task (template task id). */
+  items?: Record<string, string[]>;
+  onItemsChange?: (items: Record<string, string[]>) => void;
   idPrefix?: string;
+}
+
+/** What a new joiner is usually handed: offered one click each. */
+export const JOINER_ITEM_SUGGESTIONS = ["Laptop", "Charger", "Mouse", "Headset", "ID card"];
+/** Listed to start with on a laptop task the checklist gives no items for. */
+export const JOINER_DEFAULT_ITEMS = ["Laptop", "Charger"];
+
+/** Starting item lists for a checklist's IT equipment tasks: the checklist's own list. */
+export function defaultJoinerItems(tasks: OnboardingTemplateTask[]): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const task of tasks) {
+    if (task.owner_type !== "it" || !takesItems(task.title)) continue;
+    const listed = splitItems(task.description).items;
+    out[task.id] = listed.length > 0 ? listed : [...JOINER_DEFAULT_ITEMS];
+  }
+  return out;
+}
+
+/** The item lists to send: ticked IT tasks with something listed. */
+export function itemsToSend(
+  tasks: OnboardingTemplateTask[],
+  skipped: string[],
+  items: Record<string, string[]>,
+): Record<string, string[]> | undefined {
+  const out: Record<string, string[]> = {};
+  for (const task of tasks) {
+    const listed = items[task.id];
+    if (task.owner_type === "it" && !skipped.includes(task.id) && listed?.length) out[task.id] = listed;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** The order the owners' groups are shown in: the joiner's own work first. */
@@ -53,6 +87,8 @@ export function ChecklistTaskPicker({
   tasks,
   skipped,
   onChange,
+  items,
+  onItemsChange,
   idPrefix = "checklist-task",
 }: ChecklistTaskPickerProps) {
   const { tenant } = useAuth();
@@ -161,6 +197,15 @@ export function ChecklistTaskPicker({
                             </span>
                           )}
                         </p>
+                        {isIt && ticked && items && onItemsChange && takesItems(task.title) && (
+                          <ItItemsEditor
+                            label="Items to hand over"
+                            idPrefix={`${id}-items`}
+                            items={items[task.id] ?? []}
+                            suggestions={JOINER_ITEM_SUGGESTIONS}
+                            onChange={(next) => onItemsChange({ ...items, [task.id]: next })}
+                          />
+                        )}
                       </div>
                     </li>
                   );

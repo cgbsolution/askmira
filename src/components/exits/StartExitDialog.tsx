@@ -1,12 +1,18 @@
 "use client";
 
 import { Loader2, LogOut } from "lucide-react";
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { FormField } from "@/components/common/FormField";
 import { EXIT_TYPE_LABELS, useExitRoles } from "@/components/exits/common";
 import { EmployeePicker, employeeDisplayName } from "@/components/exits/EmployeePicker";
+import {
+  ExitChecklistPicker,
+  exitItemsToSend,
+  isItDepartment,
+} from "@/components/exits/ExitChecklistPicker";
+import { takesItems } from "@/components/common/ItItemsEditor";
 import { apiErrorMessage, InlineProblem } from "@/components/payroll-ops/shared";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,9 +33,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { post } from "@/lib/api";
+import { get, post } from "@/lib/api";
 import type { EmployeeSummary } from "@/lib/types";
-import type { ExitCreateInput, ExitRecord, ExitType } from "@/lib/types/payroll-ops";
+import type { AssetAssignment } from "@/lib/types/assets";
+import type {
+  ClearanceTemplate,
+  ExitCreateInput,
+  ExitRecord,
+  ExitType,
+} from "@/lib/types/payroll-ops";
 import { DatePicker } from "@/components/common/DatePicker";
 
 /**
@@ -51,6 +63,57 @@ export function StartExitDialog({ onCreated }: { onCreated: (record: ExitRecord)
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  // HR's exit checklist, to untick items and list what IT collects.
+  const [templates, setTemplates] = useState<ClearanceTemplate[] | null>(null);
+  const [skipTemplateIds, setSkipTemplateIds] = useState<string[]>([]);
+  const [assets, setAssets] = useState<string[]>([]);
+  const [itItems, setItItems] = useState<Record<string, string[]>>({});
+
+  useEffect(() => {
+    if (!open || !isHr || templates !== null) return;
+    let live = true;
+    get<ClearanceTemplate[]>("/exits/clearance-templates")
+      .then((rows) => {
+        if (live) {
+          setTemplates(
+            rows.filter((t) => t.active).sort((a, b) => a.display_order - b.display_order),
+          );
+        }
+      })
+      .catch(() => live && setTemplates([]));
+    return () => {
+      live = false;
+    };
+  }, [open, isHr, templates]);
+
+  // The leaver's assets still with them start the "items to collect" list.
+  const employeeId = employee?.id ?? null;
+  useEffect(() => {
+    setAssets([]);
+    setItItems({});
+    if (!employeeId || !isHr) return;
+    let live = true;
+    get<AssetAssignment[]>(`/assets/employees/${employeeId}`)
+      .then((rows) => {
+        if (live) {
+          setAssets(
+            rows.filter((a) => a.is_open).map((a) => `${a.asset_tag} ${a.asset_name}`.trim()),
+          );
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [employeeId, isHr]);
+
+  const items = useMemo(() => {
+    const out: Record<string, string[]> = {};
+    for (const t of templates ?? []) {
+      if (isItDepartment(t.department) && takesItems(t.description)) out[t.id] = assets;
+    }
+    return { ...out, ...itItems };
+  }, [templates, assets, itItems]);
 
   const noticeValid = noticeDays.trim() === "" || /^\d+$/.test(noticeDays.trim());
   const requestedBeforeResignation = Boolean(
@@ -77,6 +140,8 @@ export function StartExitDialog({ onCreated }: { onCreated: (record: ExitRecord)
     setReason("");
     setTouched(false);
     setError(null);
+    setSkipTemplateIds([]);
+    setItItems({});
   };
 
   const submit = async () => {
@@ -90,6 +155,8 @@ export function StartExitDialog({ onCreated }: { onCreated: (record: ExitRecord)
       approved_last_working_day: approvedLwd || null,
       notice_period_days: noticeDays.trim() === "" ? null : Number(noticeDays.trim()),
       reason: reason.trim() || null,
+      skip_template_ids: skipTemplateIds,
+      it_items: templates ? exitItemsToSend(templates, skipTemplateIds, items) : undefined,
     };
     setIsSubmitting(true);
     setError(null);
@@ -120,12 +187,12 @@ export function StartExitDialog({ onCreated }: { onCreated: (record: ExitRecord)
           <LogOut /> Start an exit
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Start an exit</DialogTitle>
           <DialogDescription>
             {isHr
-              ? "The clearance checklist is created from your checklist setup."
+              ? "Choose the checklist items for this exit. With CGB Helpdesk linked, each IT item becomes its own ticket."
               : "You can start an exit only for people in your reporting line."}
           </DialogDescription>
         </DialogHeader>
@@ -246,6 +313,17 @@ export function StartExitDialog({ onCreated }: { onCreated: (record: ExitRecord)
               onChange={(event) => setReason(event.target.value)}
             />
           </FormField>
+
+          {isHr && templates && templates.length > 0 && (
+            <ExitChecklistPicker
+              templates={templates}
+              skipped={skipTemplateIds}
+              onChange={setSkipTemplateIds}
+              items={items}
+              onItemsChange={setItItems}
+              disabled={isSubmitting}
+            />
+          )}
 
           {error && <InlineProblem>{error}</InlineProblem>}
         </div>

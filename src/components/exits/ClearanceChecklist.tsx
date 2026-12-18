@@ -41,8 +41,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { HelpdeskTicketStatus } from "@/components/onboarding/HelpdeskTicket";
 import { useApiQuery } from "@/hooks/useApiQuery";
-import { patch } from "@/lib/api";
+import { patch, post } from "@/lib/api";
 import type {
   ClearanceItem,
   ClearanceUpdateInput,
@@ -92,6 +93,13 @@ export function ClearanceChecklist({
                 items={items}
                 isOwnExit={isOwnExit}
                 onEdit={(item) => setEditing(item)}
+                onSend={async (item) => {
+                  const fresh = await post<ClearanceItem[]>(
+                    `/exits/clearance/${item.id}/helpdesk`,
+                  );
+                  query.setData(fresh);
+                  return fresh.find((row) => row.id === item.id) ?? item;
+                }}
               />
             )
           }
@@ -117,10 +125,13 @@ function Groups({
   items,
   isOwnExit,
   onEdit,
+  onSend,
 }: {
   items: ClearanceItem[];
   isOwnExit: boolean;
   onEdit: (item: ClearanceItem) => void;
+  /** HR sends an IT item to CGB Helpdesk; answers with the item after. */
+  onSend: (item: ClearanceItem) => Promise<ClearanceItem>;
 }) {
   const groups = useMemo(() => {
     const byDepartment = new Map<string, ClearanceItem[]>();
@@ -154,6 +165,13 @@ function Groups({
                     <ClearanceStatusBadge status={item.status} />
                   </div>
                   <p className="text-xs text-muted-foreground">Owner: {ownerLabel(item)}</p>
+                  {item.items && item.items.length > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      Items to collect:{" "}
+                      <span className="text-foreground">{item.items.join(", ")}</span>
+                    </p>
+                  )}
+                  <HelpdeskTicketStatus status={item} send={() => onSend(item)} />
                   {!isZero(item.recovery_amount) && (
                     <p className="text-xs text-muted-foreground">
                       Recovery: <Money value={item.recovery_amount} className="text-foreground" />

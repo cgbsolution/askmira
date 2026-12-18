@@ -1,7 +1,7 @@
 "use client";
 
-import { BadgeCheck, Building2, Loader2, Send, ShieldAlert } from "lucide-react";
-import React, { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Loader2, Send, ShieldAlert } from "lucide-react";
+import React, { Fragment, useEffect, useMemo, useState } from "react";
 
 import {
   bySection,
@@ -12,6 +12,9 @@ import {
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError, get, post } from "@/lib/api";
 import type { JoiningPublicForm } from "@/lib/types/joining";
@@ -20,7 +23,7 @@ import { formatDate } from "@/lib/utils";
 const CLOSED: Record<string, { title: string; text: string }> = {
   expired: {
     title: "This link has expired",
-    text: "Joining form links work for 14 days. Ask HR to send the form again.",
+    text: "Joining form links work for 2 days. Ask HR to send the form again.",
   },
   cancelled: {
     title: "This form was withdrawn",
@@ -32,9 +35,17 @@ const CLOSED: Record<string, { title: string; text: string }> = {
   },
 };
 
+const CURRENT = "current_address.";
+const PERMANENT = "permanent_address.";
+
 /**
  * The joining form a new joiner opens from HR's email. No sign-in: the link is
  * the key. It never shows answers already sent; once sent, it says thank you.
+ *
+ * Filled in step by step, one section of the form per step: Next checks only
+ * that step, Back keeps every answer, and Send checks the whole form again. A
+ * problem the server finds takes them to the step it is on. Where the form asks
+ * for both addresses, "Same as permanent address" fills the temporary one.
  */
 export function JoiningFormScreen({ token }: { token: string }) {
   const [form, setForm] = useState<JoiningPublicForm | null>(null);
@@ -45,6 +56,8 @@ export function JoiningFormScreen({ token }: { token: string }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [sentAt, setSentAt] = useState<string | null>(null);
+  const [step, setStep] = useState(0);
+  const [sameAddress, setSameAddress] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -66,23 +79,72 @@ export function JoiningFormScreen({ token }: { token: string }) {
 
   const sections = useMemo(() => bySection(form?.fields ?? []), [form]);
 
+  /** Temporary-address field key → the permanent-address field key it copies. */
+  const addressPairs = useMemo(() => {
+    const fields = form?.fields ?? [];
+    const pairs: Record<string, string> = {};
+    for (const field of fields) {
+      if (!field.saves_to?.startsWith(CURRENT)) continue;
+      const twin = fields.find((f) => f.saves_to === PERMANENT + field.saves_to!.slice(CURRENT.length));
+      if (twin) pairs[field.key] = twin.key;
+    }
+    return pairs;
+  }, [form]);
+  const hasPairs = Object.keys(addressPairs).length > 0;
+
+  /** The answers as they will be sent: the temporary address copied while the box is ticked. */
+  const effective = useMemo(() => {
+    if (!sameAddress) return values;
+    const out = { ...values };
+    for (const [temp, perm] of Object.entries(addressPairs)) out[temp] = values[perm] ?? "";
+    return out;
+  }, [values, sameAddress, addressPairs]);
+
+  const stepOf = (key: string) => sections.findIndex((group) => group.fields.some((f) => f.key === key));
+
+  const problemsIn = (indexes: number[]) => {
+    const found: Record<string, string> = {};
+    for (const index of indexes) {
+      for (const field of sections[index]?.fields ?? []) {
+        const message = checkJoiningAnswer(field, effective[field.key], files[field.key] ?? []);
+        if (message) found[field.key] = message;
+      }
+    }
+    return found;
+  };
+
+  const show = (index: number, focusKey?: string) => {
+    setStep(index);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (focusKey) setTimeout(() => document.getElementById(`joining-${focusKey}`)?.focus(), 50);
+  };
+
+  const next = () => {
+    const found = problemsIn([step]);
+    setErrors((current) => ({ ...current, ...found }));
+    if (Object.keys(found).length > 0) {
+      setProblem("Some answers on this step need a fix — they are marked in red.");
+      document.getElementById(`joining-${Object.keys(found)[0]}`)?.focus();
+      return;
+    }
+    setProblem(null);
+    show(step + 1);
+  };
+
   const submit = async () => {
     if (!form) return;
-    const found: Record<string, string> = {};
-    for (const field of form.fields) {
-      const message = checkJoiningAnswer(field, values[field.key], files[field.key] ?? []);
-      if (message) found[field.key] = message;
-    }
+    const found = problemsIn(sections.map((_, i) => i));
     setErrors(found);
     if (Object.keys(found).length > 0) {
+      const first = Object.keys(found)[0];
       setProblem("Some answers need a fix — they are marked in red.");
-      document.getElementById(`joining-${Object.keys(found)[0]}`)?.focus();
+      show(Math.max(0, stepOf(first)), first);
       return;
     }
     const body = new FormData();
     const answers: Record<string, JoiningValue> = {};
     for (const field of form.fields) {
-      const value = values[field.key];
+      const value = effective[field.key];
       if (field.type !== "file" && value !== undefined && value !== "") answers[field.key] = value;
     }
     body.append("answers", JSON.stringify(answers));
@@ -102,9 +164,10 @@ export function JoiningFormScreen({ token }: { token: string }) {
     } catch (caught) {
       if (caught instanceof ApiError) {
         const fields = (caught.payload as { fields?: Record<string, string> } | undefined)?.fields;
-        if (fields) {
+        if (fields && Object.keys(fields).length > 0) {
           setErrors(fields);
-          document.getElementById(`joining-${Object.keys(fields)[0]}`)?.focus();
+          const first = Object.keys(fields)[0];
+          show(Math.max(0, stepOf(first)), first);
         }
         setProblem(caught.detail);
       } else {
@@ -184,6 +247,11 @@ export function JoiningFormScreen({ token }: { token: string }) {
     );
   }
 
+  const last = sections.length - 1;
+  const group = sections[step];
+  // "Same as permanent address" sits just before the step's first current-address field.
+  const firstPairHere = hasPairs ? group.fields.find((f) => f.key in addressPairs)?.key : undefined;
+
   return (
     <div className="mx-auto grid max-w-3xl gap-5">
       {header}
@@ -200,23 +268,35 @@ export function JoiningFormScreen({ token }: { token: string }) {
             {Math.round(form.max_file_bytes / (1024 * 1024))} MB each.
           </p>
         </CardHeader>
-        <CardContent className="grid gap-8">
-          {sections.map((group) => (
-            <section key={group.section} className="grid gap-4" aria-labelledby={`section-${group.section}`}>
-              <h2 id={`section-${group.section}`} className="border-b pb-2 text-base font-semibold">
+        <CardContent className="grid gap-6">
+          <section className="grid gap-4" aria-labelledby="joining-step-title">
+            {/* Where they are: the step, its name, and a thin bar. Back and Next move between steps. */}
+            <div className="grid gap-2">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Step {step + 1} of {sections.length}
+              </p>
+              <h2 id="joining-step-title" className="text-lg font-semibold">
                 {group.section}
               </h2>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {group.fields.map((field) => (
+              <Progress
+                value={((step + 1) / sections.length) * 100}
+                className="h-1.5"
+                aria-label={`Step ${step + 1} of ${sections.length}`}
+              />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              {group.fields.map((field) => {
+                const copied = sameAddress && field.key in addressPairs;
+                const input = (
                   <JoiningFieldInput
                     key={field.key}
                     field={field}
-                    value={values[field.key]}
+                    value={effective[field.key]}
                     files={files[field.key] ?? []}
                     error={errors[field.key]}
                     maxFiles={form.max_files_per_field}
                     maxBytes={form.max_file_bytes}
-                    disabled={sending}
+                    disabled={sending || copied}
                     onValue={(value) => {
                       setValues((current) => ({ ...current, [field.key]: value }));
                       setErrors(({ [field.key]: _gone, ...rest }) => rest);
@@ -226,10 +306,31 @@ export function JoiningFormScreen({ token }: { token: string }) {
                       setErrors(({ [field.key]: _gone, ...rest }) => rest);
                     }}
                   />
-                ))}
-              </div>
-            </section>
-          ))}
+                );
+                if (field.key !== firstPairHere) return input;
+                return (
+                  <Fragment key={field.key}>
+                    <Label className="flex items-center gap-2 text-sm font-normal sm:col-span-2">
+                      <Checkbox
+                        checked={sameAddress}
+                        disabled={sending}
+                        onCheckedChange={(on) => {
+                          setSameAddress(on === true);
+                          setErrors((current) => {
+                            const rest = { ...current };
+                            for (const key of Object.keys(addressPairs)) delete rest[key];
+                            return rest;
+                          });
+                        }}
+                      />
+                      Same as permanent address
+                    </Label>
+                    {input}
+                  </Fragment>
+                );
+              })}
+            </div>
+          </section>
 
           {problem && (
             <Alert variant="destructive">
@@ -239,13 +340,22 @@ export function JoiningFormScreen({ token }: { token: string }) {
           )}
 
           <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted-foreground">
+            <Button type="button" variant="outline" disabled={sending || step === 0} onClick={() => show(step - 1)}>
+              <ArrowLeft /> Back
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
               Your details go only to {form.company_name}&apos;s HR team.
             </p>
-            <Button type="button" variant="accent" disabled={sending} onClick={() => void submit()}>
-              {sending ? <Loader2 className="animate-spin" /> : <Send />}
-              Send my joining details
-            </Button>
+            {step < last ? (
+              <Button type="button" variant="accent" disabled={sending} onClick={next}>
+                Next <ArrowRight />
+              </Button>
+            ) : (
+              <Button type="button" variant="accent" disabled={sending} onClick={() => void submit()}>
+                {sending ? <Loader2 className="animate-spin" /> : <Send />}
+                Send my joining details
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>

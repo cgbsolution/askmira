@@ -100,7 +100,7 @@ export function NewEmployeeView() {
           <AlertDescription>
             {joiningProblem}{" "}
             <Link href="/onboarding/joining" className="underline">
-              Back to joining forms
+              Back to Pre-offer
             </Link>
           </AlertDescription>
         </Alert>

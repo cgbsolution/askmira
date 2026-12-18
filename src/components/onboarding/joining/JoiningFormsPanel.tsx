@@ -416,7 +416,7 @@ export function JoiningFormsPanel({ onAddAsJoiner }: { onAddAsJoiner: (prefill: 
             <DialogTitle>The email could not go</DialogTitle>
             <DialogDescription>
               Email is not set up for this workspace yet, so send {linkToShare?.candidate_email} this link
-              yourself. It works for 14 days and opens without a login.
+              yourself. It works for 2 days and opens without a login.
             </DialogDescription>
           </DialogHeader>
           {linkToShare?.link ? (
