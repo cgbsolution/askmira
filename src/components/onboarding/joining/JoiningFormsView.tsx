@@ -7,14 +7,15 @@ import { PageShell } from "@/components/common/PageShell";
 import { JoiningFormsPanel } from "@/components/onboarding/joining/JoiningFormsPanel";
 
 /**
- * Onboarding → Joining forms: its own page, above Add employees. "Add as
- * joiner" opens Add employees' one-person form, filled from what came back.
+ * Onboarding → Pre-offer (the joining forms): its own page, at the top of
+ * Onboarding. "Add as joiner" opens Add employees' one-person form, filled
+ * from what came back.
  */
 export function JoiningFormsView() {
   const router = useRouter();
   return (
     <PageShell
-      title="Joining forms"
+      title="Pre-offer"
       description="Send a new joiner a form to fill in their own details, then add them as an employee from what they sent back."
     >
       <JoiningFormsPanel

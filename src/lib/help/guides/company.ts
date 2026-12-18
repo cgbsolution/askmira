@@ -133,7 +133,7 @@ export const COMPANY_GUIDES: Record<string, PageGuide> = {
       },
     ],
     tips: [
-      "A joining form link works for 14 days. Send again makes a new link; the old one stops working.",
+      "A joining form link works for 2 days. Send again makes a new link; the old one stops working.",
       "Change the joining form's questions under Documents → Templates → Joining forms.",
     ],
     related: [
@@ -169,7 +169,7 @@ export const COMPANY_GUIDES: Record<string, PageGuide> = {
       "A value that fails a check (a mistyped PAN, say) is left out and listed; the rest of the row still comes in.",
     ],
     related: [
-      { label: "Joining forms", href: "/onboarding/joining" },
+      { label: "Pre-offer", href: "/onboarding/joining" },
       { label: "New joiners", href: "/onboarding/plans" },
       { label: "Directory", href: "/people" },
     ],

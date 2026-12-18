@@ -67,6 +67,10 @@ export function checkJoiningAnswer(field: JoiningField, value: JoiningValue | un
   if (field.saves_to === "pan" && !/^[A-Za-z]{5}\d{4}[A-Za-z]$/.test(text)) {
     return "A PAN is ten characters: five letters, four digits, one letter.";
   }
+  // Letters in any script (with their vowel signs), spaces and . ' - only.
+  if (field.saves_to === "emergency_contact.name" && !(/^[\p{L}\p{M} .'-]+$/u.test(text) && /\p{L}/u.test(text))) {
+    return "Use letters only: no numbers or symbols.";
+  }
   return null;
 }
 
