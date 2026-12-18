@@ -5,6 +5,8 @@ import React, { useState } from "react";
 import { toast } from "sonner";
 
 import { FormField } from "@/components/common/FormField";
+import { ItItemsEditor, joinItems, splitItems, takesItems } from "@/components/common/ItItemsEditor";
+import { JOINER_ITEM_SUGGESTIONS } from "@/components/onboarding/ChecklistTaskPicker";
 import {
   DOCUMENT_TYPE_LABELS,
   offsetLabel,
@@ -56,6 +58,8 @@ interface DraftTask {
   key: string;
   title: string;
   description: string;
+  /** What IT hands over on an IT equipment task ("Laptop", "Mouse"). */
+  items: string[];
   owner_type: OnboardingOwnerType;
   owner_user_id: string;
   due_offset_days: string;
@@ -85,6 +89,7 @@ function blankTask(): DraftTask {
     key: nextKey(),
     title: "",
     description: "",
+    items: [],
     owner_type: "new_joiner",
     owner_user_id: STARTER,
     due_offset_days: "0",
@@ -100,7 +105,8 @@ function fromTemplate(template: OnboardingTemplate | null): DraftTask[] {
   return template.tasks.map((task) => ({
     key: nextKey(),
     title: task.title,
-    description: task.description ?? "",
+    description: splitItems(task.description).text,
+    items: splitItems(task.description).items,
     owner_type: task.owner_type,
     owner_user_id: task.owner_user_id ?? STARTER,
     due_offset_days: String(task.due_offset_days),
@@ -216,7 +222,11 @@ function EditorForm({
       is_default: isDefault,
       tasks: tasks.map((task) => ({
         title: task.title.trim(),
-        description: task.description.trim() || null,
+        description:
+          joinItems(
+            task.description,
+            task.owner_type === "it" && takesItems(task.title) ? task.items : [],
+          ) || null,
         owner_type: task.owner_type,
         owner_user_id:
           DESK_OWNERS.includes(task.owner_type) && task.owner_user_id !== STARTER
@@ -538,6 +548,16 @@ function EditorForm({
                           }
                         />
                       </FormField>
+                      {task.owner_type === "it" && takesItems(task.title) && (
+                        <ItItemsEditor
+                          label="Items to hand over (each joiner starts with these)"
+                          idPrefix={`${id}-items`}
+                          items={task.items}
+                          suggestions={JOINER_ITEM_SUGGESTIONS}
+                          disabled={isSaving}
+                          onChange={(items) => update(task.key, { items })}
+                        />
+                      )}
                       <div className="flex items-center gap-3">
                         <Switch
                           id={`${id}-mandatory`}

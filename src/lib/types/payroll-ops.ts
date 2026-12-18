@@ -911,6 +911,10 @@ export interface ExitCreateInput {
   approved_last_working_day?: string | null;
   notice_period_days?: number | null;
   reason?: string | null;
+  /** Checklist items (clearance template ids) left out for this one exit. */
+  skip_template_ids?: string[];
+  /** What IT is to collect, per checklist item: "LAP-014 Dell Latitude", "Charger". */
+  it_items?: Record<string, string[]>;
 }
 
 export interface ClearanceTemplate {
@@ -953,6 +957,14 @@ export interface ClearanceItem {
   asset_assignment_id?: string | null;
   /** The caller may sign this item off. */
   can_update: boolean;
+  /** What IT is to collect, listed when the exit was started (IT items). */
+  items?: string[];
+  /** An IT item's CGB Helpdesk ticket: sent (with its number), failed (why), or not yet. */
+  helpdesk_state?: "sent" | "failed" | null;
+  helpdesk_ticket?: string | null;
+  helpdesk_problem?: string | null;
+  /** HR may send it to CGB Helpdesk now (it failed, or never went). */
+  can_send_to_helpdesk?: boolean;
 }
 
 /** A clearance item waiting on the caller (`GET /exits/clearance/mine`). */

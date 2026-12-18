@@ -7,7 +7,11 @@ import { toast } from "sonner";
 
 import { DatePicker } from "@/components/common/DatePicker";
 import { FormField } from "@/components/common/FormField";
-import { ChecklistTaskPicker } from "@/components/onboarding/ChecklistTaskPicker";
+import {
+  ChecklistTaskPicker,
+  defaultJoinerItems,
+  itemsToSend,
+} from "@/components/onboarding/ChecklistTaskPicker";
 import { pluralCount, useOnboardingRoles } from "@/components/onboarding/shared";
 import { apiErrorMessage, InlineProblem } from "@/components/payroll-ops/shared";
 import { EmployeePicker, type PickedEmployee } from "@/components/people/EmployeePicker";
@@ -55,6 +59,8 @@ export function StartOnboardingDialog({
   const [templateId, setTemplateId] = useState("");
   const [buddy, setBuddy] = useState<PickedEmployee | null>(null);
   const [skipTaskIds, setSkipTaskIds] = useState<string[]>([]);
+  // What IT hands over, per IT equipment task; starts as Laptop and Charger.
+  const [itItems, setItItems] = useState<Record<string, string[]>>({});
   const [joiningDate, setJoiningDate] = useState("");
   const [touched, setTouched] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -75,6 +81,7 @@ export function StartOnboardingDialog({
     setTemplateId("");
     setBuddy(null);
     setSkipTaskIds([]);
+    setItItems({});
     setJoiningDate("");
     setTouched(false);
     setError(null);
@@ -89,6 +96,10 @@ export function StartOnboardingDialog({
       buddy_employee_id: buddy?.id ?? null,
       joining_date: joiningDate || null,
       skip_task_ids: skipTaskIds.filter((id) => chosen.tasks.some((task) => task.id === id)),
+      it_items: itemsToSend(chosen.tasks, skipTaskIds, {
+        ...defaultJoinerItems(chosen.tasks),
+        ...itItems,
+      }),
     };
     setIsSubmitting(true);
     setError(null);
@@ -168,6 +179,7 @@ export function StartOnboardingDialog({
                 onValueChange={(value) => {
                   setTemplateId(value);
                   setSkipTaskIds([]);
+                  setItItems({});
                 }}
               >
                 <SelectTrigger id="onboarding-template" className="w-full">
@@ -191,6 +203,8 @@ export function StartOnboardingDialog({
                 tasks={chosen.tasks}
                 skipped={skipTaskIds}
                 onChange={setSkipTaskIds}
+                items={{ ...defaultJoinerItems(chosen.tasks), ...itItems }}
+                onItemsChange={setItItems}
                 idPrefix="onboarding-task"
               />
             )}

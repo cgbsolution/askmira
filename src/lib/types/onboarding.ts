@@ -105,6 +105,8 @@ export interface PlanCreateInput {
   joining_date: string | null;
   /** The checklist's tasks HR unticked for this joiner (template task ids). */
   skip_task_ids?: string[];
+  /** What IT is to hand over, per IT task (template task id): "Laptop", "Charger". */
+  it_items?: Record<string, string[]>;
 }
 
 /** A new joiner in one go: their record, checklist and login (`POST /onboarding/joiners`). */
@@ -120,6 +122,8 @@ export interface JoinerCreateInput {
   buddy_employee_id: string | null;
   /** The checklist's tasks HR unticked for this joiner (template task ids). */
   skip_task_ids?: string[];
+  /** What IT is to hand over, per IT task (template task id). */
+  it_items?: Record<string, string[]>;
   /** Admins only. */
   create_login: boolean;
   send_welcome_email: boolean;

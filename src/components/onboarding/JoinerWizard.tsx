@@ -21,7 +21,11 @@ import { weeklyOffLabel } from "@/components/attendance/shared";
 import { layersText } from "@/components/time/ProjectHolidayCalendar";
 import { DatePicker } from "@/components/common/DatePicker";
 import { FormField } from "@/components/common/FormField";
-import { ChecklistTaskPicker } from "@/components/onboarding/ChecklistTaskPicker";
+import {
+  ChecklistTaskPicker,
+  defaultJoinerItems,
+  itemsToSend,
+} from "@/components/onboarding/ChecklistTaskPicker";
 import { LinkedCandidateSearch } from "@/components/onboarding/joining/LinkedCandidateSearch";
 import { pluralCount } from "@/components/onboarding/shared";
 import {
@@ -182,6 +186,8 @@ export function JoinerWizard({
   const [buddy, setBuddy] = useState<PickedEmployee | null>(null);
   // The chosen checklist's tasks HR unticked for this joiner; cleared on a new checklist.
   const [skipTaskIds, setSkipTaskIds] = useState<string[]>([]);
+  // What IT hands over, per IT equipment task; starts as Laptop and Charger.
+  const [itItems, setItItems] = useState<Record<string, string[]>>({});
   const [createLogin, setCreateLogin] = useState(true);
   const [sendWelcome, setSendWelcome] = useState(true);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -440,6 +446,9 @@ export function JoinerWizard({
       skip_task_ids: chosen
         ? skipTaskIds.filter((id) => chosen.tasks.some((task) => task.id === id))
         : [],
+      it_items: chosen
+        ? itemsToSend(chosen.tasks, skipTaskIds, { ...defaultJoinerItems(chosen.tasks), ...itItems })
+        : undefined,
       create_login: isAdmin && createLogin,
       send_welcome_email: sendWelcome,
       shift_id: fromSelect(shiftId),
@@ -902,6 +911,7 @@ export function JoinerWizard({
                 onValueChange={(v) => {
                   setTemplateId(v);
                   setSkipTaskIds([]);
+                  setItItems({});
                   if (v === NONE) setBuddy(null);
                 }}
               >
@@ -942,6 +952,8 @@ export function JoinerWizard({
               tasks={chosen.tasks}
               skipped={skipTaskIds}
               onChange={setSkipTaskIds}
+              items={{ ...defaultJoinerItems(chosen.tasks), ...itItems }}
+              onItemsChange={setItItems}
               idPrefix="joiner-task"
             />
           )}
