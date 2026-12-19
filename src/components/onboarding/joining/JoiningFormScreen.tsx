@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, BadgeCheck, Building2, Loader2, Send, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Building2, CalendarClock, Loader2, Send, ShieldAlert } from "lucide-react";
 import React, { Fragment, useEffect, useMemo, useState } from "react";
 
 import {
@@ -260,12 +260,12 @@ export function JoiningFormScreen({ token }: { token: string }) {
           <CardTitle className="text-xl">
             {form.candidate_name ? `Welcome, ${form.candidate_name}` : form.form_name}
           </CardTitle>
-          <CardDescription className="whitespace-pre-line">
+          <CardDescription className="max-w-prose leading-relaxed whitespace-pre-line">
             {form.intro ?? "Please fill in your joining details."}
           </CardDescription>
-          <p className="text-xs text-muted-foreground">
-            This link works until {formatDate(form.expires_at)}. Documents: PDF, PNG or JPEG, up to{" "}
-            {Math.round(form.max_file_bytes / (1024 * 1024))} MB each.
+          <p className="mt-2 flex items-center gap-2 text-sm">
+            <CalendarClock className="size-4 shrink-0 text-brand-600" />
+            Link open until {formatDate(form.expires_at)}
           </p>
         </CardHeader>
         <CardContent className="grid gap-6">
