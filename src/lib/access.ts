@@ -56,6 +56,8 @@ export const MANAGERS: Audience[] = [...HR, "manager"];
 export const EVERYONE: Audience[] = [...HR, "employee"];
 /** The helpdesk's IT team, as its people sync names them (NavPage.productRoles). */
 const IT_TEAM = ["engineer", "admin"];
+/** In the IT department here, but not named by that sync, which leaves its super admins out. */
+const IT_DEPARTMENT = "it_department";
 /** The platform owner only. Every other role is refused. */
 export const PLATFORM: Audience[] = ["super_admin"];
 
@@ -539,7 +541,7 @@ export const NAV: NavSection[] = [
         path: "/linked/helpdesk/assigned",
         roles: HR,
         reach: EVERYONE,
-        productRoles: IT_TEAM,
+        productRoles: [...IT_TEAM, IT_DEPARTMENT],
       },
       {
         name: "Unassigned queue",
