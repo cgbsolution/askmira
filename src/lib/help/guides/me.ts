@@ -657,11 +657,20 @@ export const ME_GUIDES: Record<string, PageGuide> = {
 
   "/linked/[product]/[view]/[id]": {
     summary:
-      "One CGB Helpdesk ticket: what was asked, the conversation with the IT team, and where it stands — read live from the helpdesk.",
+      "One CGB Helpdesk ticket: a timeline of what was asked, the replies and each change, and where it stands — read live from the helpdesk.",
     tasks: [
       {
         title: "Reply to the IT team",
         steps: ["Write in Reply and press Send.", "The IT team sees it in CGB Helpdesk and by email."],
+      },
+      {
+        title: "Write by email about an onboarding task",
+        steps: [
+          "Write your message, press Upload files or Add CC if you need to, then press Send.",
+          "AskMiraa emails the other side: whoever gave the task, or whoever is doing it. You are on copy.",
+          "The email carries the earlier messages. To answer, press Reply in AskMiraa in the email.",
+          "When the work is finished, choose Task instead of Conversation: sending it also marks the task done. You can still write afterwards.",
+        ],
       },
       {
         title: "Add a file, reopen it or work it",

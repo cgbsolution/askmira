@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ExternalLink, Loader2, Paperclip, RefreshCw, Send } from "lucide-react";
+import { ArrowLeft, ExternalLink, Loader2, RefreshCw, Send } from "lucide-react";
 import Link from "next/link";
 import React, { useState } from "react";
 import { toast } from "sonner";
@@ -9,7 +9,6 @@ import { ErrorState } from "@/components/common/ErrorState";
 import { FormField } from "@/components/common/FormField";
 import { PageShell } from "@/components/common/PageShell";
 import { InlineError, errorDetail } from "@/components/helpdesk/shared";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -17,26 +16,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useApiQuery } from "@/hooks/useApiQuery";
 import { post } from "@/lib/api";
-import { cn, formatDateTime, initials } from "@/lib/utils";
+import { formatDateTime } from "@/lib/utils";
 
+import { EmailBox } from "./EmailBox";
+import { TicketTimeline } from "./TicketTimeline";
 import {
   PRIORITY_LABEL,
   TICKET_STATUS_LABEL,
-  type HelpdeskMessage,
   type HelpdeskTicket,
   type HelpdeskTicketPage,
+  type TicketEmails,
 } from "./types";
-
-const ACTIVITY_LABEL: Record<string, string> = {
-  created: "Raised",
-  acquired: "Picked up",
-  reassigned: "Reassigned",
-  hold: "Put on hold",
-  reopened: "Reopened",
-  closed: "Closed",
-  sla_response_breach: "Not picked up in time",
-  sla_resolution_breach: "Not resolved in time",
-};
 
 function statusVariant(status: string | null) {
   if (status === "closed") return "success" as const;
@@ -46,8 +36,10 @@ function statusVariant(status: string | null) {
 }
 
 /**
- * One CGB Helpdesk ticket in the portal: what was asked, the conversation with
- * IT, and a reply box. Read live from the helpdesk as the person; a reply is
+ * One CGB Helpdesk ticket in the portal: everything that happened on it as one
+ * timeline, and a box to write in. On a ticket raised for an onboarding task the
+ * people working on it write to each other by email; anywhere else it is a plain
+ * reply. Read live from the helpdesk as the person; a reply is
  * written there as them. Changing the status or assigning it happens in the
  * helpdesk, one click away.
  */
@@ -55,7 +47,15 @@ export function HelpdeskTicketView({ ticketId }: { ticketId: string }) {
   const { data, error, isLoading, reload } = useApiQuery<HelpdeskTicketPage>(
     `/products/helpdesk/tickets/${encodeURIComponent(ticketId)}`,
   );
+  // On its own: the ticket still shows if this cannot be read.
+  const mail = useApiQuery<TicketEmails>(
+    `/products/helpdesk/tickets/${encodeURIComponent(ticketId)}/emails`,
+  );
   const ticket = data?.ticket;
+  const reloadAll = () => {
+    reload();
+    mail.reload();
+  };
 
   return (
     <PageShell
@@ -69,7 +69,7 @@ export function HelpdeskTicketView({ ticketId }: { ticketId: string }) {
               <ArrowLeft /> My tickets
             </Link>
           </Button>
-          <Button variant="outline" onClick={reload} disabled={isLoading}>
+          <Button variant="outline" onClick={reloadAll} disabled={isLoading}>
             <RefreshCw /> Refresh
           </Button>
           {data ? (
@@ -88,66 +88,40 @@ export function HelpdeskTicketView({ ticketId }: { ticketId: string }) {
         <ErrorState message={error.detail} onRetry={reload} />
       ) : data && ticket ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <Card tier="tier2">
-            <CardHeader>
-              <CardTitle>Conversation</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-4">
-              <ol className="space-y-4" aria-label="Conversation">
-                <li>
-                  <Message name={ticket.requester} at={ticket.created_at} side="requester">
-                    <p className="whitespace-pre-wrap break-words">
-                      {ticket.description || ticket.subject}
-                    </p>
-                    {ticket.attachments.length > 0 ? (
-                      <p className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <Paperclip className="size-3.5" />
-                        {ticket.attachments.map((file) => file.name).join(", ")} — open them in {data.source}
-                      </p>
-                    ) : null}
-                  </Message>
-                </li>
-                {data.messages.map((message) => (
-                  <li key={message.id}>
-                    <Message name={message.from} at={message.at} side={message.side}>
-                      <p className="whitespace-pre-wrap break-words">{message.text}</p>
-                    </Message>
-                  </li>
-                ))}
-              </ol>
-              {ticket.can_reply ? (
-                <ReplyBox ticketId={ticket.id} onSent={reload} />
-              ) : (
-                <p className="rounded-md border border-border bg-muted/30 px-3 py-2.5 text-sm text-muted-foreground">
-                  This ticket is closed. Reopen it in {data.source} to write on it again.
-                </p>
-              )}
-            </CardContent>
-          </Card>
+          <div className="grid content-start gap-4">
+            <Card tier="tier2">
+              <CardHeader>
+                <CardTitle>Timeline</CardTitle>
+              </CardHeader>
+              <CardContent className="grid gap-6">
+                <TicketTimeline
+                  page={data}
+                  mail={mail.data}
+                  onMail={mail.setData}
+                />
+                {mail.isLoading && !mail.data ? (
+                  <Skeleton className="h-36 w-full" />
+                ) : mail.data?.can_send ? (
+                  <EmailBox
+                    ticketId={ticket.id}
+                    state={mail.data}
+                    onSent={(state) => {
+                      mail.setData(state);
+                      reload();
+                    }}
+                  />
+                ) : ticket.can_reply ? (
+                  <ReplyBox ticketId={ticket.id} onSent={reload} />
+                ) : (
+                  <p className="rounded-md border border-border bg-muted/30 px-3 py-2.5 text-sm text-muted-foreground">
+                    This ticket is closed. Reopen it in {data.source} to write on it again.
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
           <div className="grid content-start gap-4">
             <Details ticket={ticket} />
-            {data.activity.length > 0 ? (
-              <Card tier="tier2">
-                <CardHeader>
-                  <CardTitle>What happened</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ol className="grid gap-2 text-sm">
-                    {data.activity.map((item, index) => (
-                      <li key={index} className="flex flex-col">
-                        <span className="text-foreground">
-                          {ACTIVITY_LABEL[item.action] ?? item.action.replace(/_/g, " ")}
-                          {item.by ? ` · ${item.by}` : ""}
-                        </span>
-                        <span className="text-xs text-muted-foreground tabular-nums">
-                          {formatDateTime(item.at)}
-                        </span>
-                      </li>
-                    ))}
-                  </ol>
-                </CardContent>
-              </Card>
-            ) : null}
           </div>
         </div>
       ) : null}
@@ -201,42 +175,6 @@ function Details({ ticket }: { ticket: HelpdeskTicket }) {
         ) : null}
       </CardContent>
     </Card>
-  );
-}
-
-function Message({
-  name,
-  at,
-  side,
-  children,
-}: {
-  name: string;
-  at: string;
-  side: HelpdeskMessage["side"];
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex gap-3">
-      <Avatar className="size-8 shrink-0">
-        <AvatarFallback className="text-[10px]">{initials(name)}</AvatarFallback>
-      </Avatar>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="text-sm font-medium text-foreground">{name}</span>
-          {side === "support" ? <Badge variant="muted">IT support</Badge> : null}
-          <span className="text-xs text-muted-foreground tabular-nums">{formatDateTime(at)}</span>
-        </div>
-        <div
-          className={cn(
-            "mt-1 rounded-lg border px-3 py-2.5 text-sm text-foreground",
-            side === "requester" && "border-border bg-muted/40",
-            side === "support" && "border-blush-200 bg-blush-50 dark:border-blush-900 dark:bg-blush-900/20",
-          )}
-        >
-          {children}
-        </div>
-      </div>
-    </div>
   );
 }
 

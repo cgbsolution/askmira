@@ -66,3 +66,32 @@ export const TICKET_STATUS_LABEL: Record<string, string> = {
 };
 
 export const PRIORITY_LABEL: Record<string, string> = { low: "Low", medium: "Medium", high: "High" };
+
+/** One message sent by email from the ticket's page. */
+export interface TicketEmail {
+  id: string;
+  at: string;
+  by: string | null;
+  message: string;
+  files: { name: string; size: number }[];
+  to: string;
+  cc: string[];
+  emailed: boolean;
+  email_error: string | null;
+  can_resend: boolean;
+  /** The same message on the helpdesk's conversation, so it is shown once. */
+  helpdesk_message_id: string | null;
+}
+
+/** The emails about the onboarding task this ticket was raised for. */
+export interface TicketEmails {
+  task: string | null;
+  done: { at: string; by: string | null } | null;
+  can_finish: boolean;
+  can_send: boolean;
+  /** Who a message goes to; null when AskMiraa does not know, so the form asks. */
+  to: string | null;
+  /** An address to offer when it asks. */
+  to_suggestion: string | null;
+  emails: TicketEmail[];
+}
