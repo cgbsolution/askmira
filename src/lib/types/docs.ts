@@ -232,6 +232,7 @@ export interface IssuedLetter {
   has_pdf: boolean;
   has_signed_pdf: boolean;
   revoked_reason: string | null;
+  cc_emails: string[];
   /** In-portal acknowledgement — separate from e-signature. */
   acknowledged_at: string | null;
   /** The name the employee typed when they accepted. */
