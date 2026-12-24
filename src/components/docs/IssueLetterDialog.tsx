@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { FormField } from "@/components/common/FormField";
 import { LETTER_CATEGORY } from "@/components/docs/letterLabels";
 import { PdfPreview } from "@/components/docs/PdfPreview";
+import { EmailListInput } from "@/components/onboarding/joining/EmailListInput";
 import { EmployeePicker, type PickedEmployee } from "@/components/people/EmployeePicker";
 import { apiMessage } from "@/components/people/labels";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -65,6 +66,7 @@ export function IssueLetterDialog({
   const [people, setPeople] = useState<PickedEmployee[]>([]);
   const [picking, setPicking] = useState<PickedEmployee | null>(null);
   const [manual, setManual] = useState<Record<string, string>>({});
+  const [cc, setCc] = useState<string[]>([]);
   const [asOf, setAsOf] = useState("");
   const [serverError, setServerError] = useState<string | null>(null);
   const [job, setJob] = useState<BulkLetterJob | null>(null);
@@ -82,6 +84,7 @@ export function IssueLetterDialog({
     setPeople([]);
     setPicking(null);
     setManual({});
+    setCc([]);
     setAsOf("");
     setServerError(null);
     setJob(null);
@@ -218,6 +221,7 @@ export function IssueLetterDialog({
           employee_id: people[0].id,
           template_id: template.id,
           manual_values: manualValues,
+          cc_emails: cc,
           as_of: asOf || null,
         });
         toast.success(`Letter ${letter.reference_number} issued`, {
@@ -238,6 +242,7 @@ export function IssueLetterDialog({
             employee_ids: people.map((p) => p.id),
             template_id: template.id,
             manual_values: manualValues,
+            cc_emails: cc,
             as_of: asOf || null,
           },
         );
@@ -453,6 +458,14 @@ export function IssueLetterDialog({
                     setPdf(null);
                   }}
                 />
+              </FormField>
+              <FormField
+                htmlFor="issue-cc"
+                label="CC"
+                optional
+                hint="Copied by email when the letter is issued. Press Enter after each address."
+              >
+                <EmailListInput id="issue-cc" value={cc} onChange={setCc} disabled={isSaving} />
               </FormField>
               {mode === "single" && (pdf || isPreviewing) && (
                 <PdfPreview blob={pdf} isLoading={isPreviewing} title="Letter preview" className="h-[65vh]" />
