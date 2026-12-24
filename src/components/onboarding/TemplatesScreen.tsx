@@ -111,7 +111,7 @@ export function TemplatesScreen() {
           icon: ClipboardList,
           title: "No onboarding checklists yet",
           description:
-            "Build your own, or start from the standard Indian checklist: offer acceptance, PAN, Aadhaar and bank proof, education and previous-employment documents, PF nomination (Form 2) and Form 11, laptop and email, ID card, manager welcome, buddy introduction, policy acknowledgements and a day-30 check-in.",
+            "Build your own, or start from the standard Indian checklist: offer acceptance, PAN, Aadhaar and bank proof, education and previous-employment documents, PF nomination (Form 2) and Form 11, laptop and email, ID card and business card, manager welcome, buddy introduction, policy acknowledgements and a day-30 check-in.",
           action: (
             <div className="flex flex-wrap justify-center gap-2">
               {standardButton}

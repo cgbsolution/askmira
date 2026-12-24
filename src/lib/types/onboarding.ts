@@ -127,6 +127,10 @@ export interface JoinerCreateInput {
   /** Admins only. */
   create_login: boolean;
   send_welcome_email: boolean;
+  /** Email the joiner's reporting manager (same workspace). */
+  notify_manager?: boolean;
+  /** Email active employees in the exact same workspace and legal entity. */
+  notify_active_employees?: boolean;
   /** Their work week from the joining date; null: the company's. */
   shift_id?: string | null;
   /** A joining form they sent back: fills the rest of the record. */
@@ -148,6 +152,10 @@ export interface JoinerCreated {
   shift_name?: string | null;
   /** What a joining form filled in, in words ("Addresses", "Not copied: …"). */
   copied_from_form?: string[];
+  /** How many joining announcement emails went out (manager / legal entity). */
+  announcement_sent?: number;
+  /** Set when a requested announcement could not be sent completely. */
+  announcement_error?: string | null;
 }
 
 export interface PlanProgress {
