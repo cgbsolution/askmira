@@ -226,8 +226,8 @@ export const NAV: NavSection[] = [
       // Sent to a joiner to fill in their own details; "Add as joiner" opens
       // Add employees filled in from what they sent back.
       { name: "Pre-offer", path: "/onboarding/joining", roles: HR },
-      { name: "New joiners", path: "/onboarding/plans", roles: HR },
       { name: "Add employees", path: "/onboarding/new", roles: HR },
+      { name: "New joiners", path: "/onboarding/plans", roles: HR },
       { name: "Checklists", path: "/onboarding/templates", roles: HR },
       // Everyone with an employee record, HR and admins included: an admin who
       // is also a new joiner has their own checklist to work through here.

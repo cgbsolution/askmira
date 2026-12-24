@@ -190,6 +190,8 @@ export function JoinerWizard({
   const [itItems, setItItems] = useState<Record<string, string[]>>({});
   const [createLogin, setCreateLogin] = useState(true);
   const [sendWelcome, setSendWelcome] = useState(true);
+  const [notifyManager, setNotifyManager] = useState(false);
+  const [notifyActiveEmployees, setNotifyActiveEmployees] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -279,6 +281,8 @@ export function JoinerWizard({
     setBuddy(null);
     setCreateLogin(true);
     setSendWelcome(true);
+    setNotifyManager(false);
+    setNotifyActiveEmployees(false);
     setErrors({});
     setServerError(null);
     setCreated(null);
@@ -398,6 +402,17 @@ export function JoinerWizard({
   const layers = projectCalendar ?? { national: true, state: true, own: false };
   const holidayLine = `${layersText(layers)}${layers.state && workState ? ` (${workState})` : ""} · ${theirHolidays} in ${joiningYear}`;
 
+  const selectedLegalEntityId = fromSelect(values.legal_entity_id);
+  const selectedLegalEntityName = selectedLegalEntityId
+    ? org.entities.find((entity) => entity.id === selectedLegalEntityId)?.name ?? "this legal entity"
+    : null;
+  const entityRecipients = useApiQuery<{ count: number }>(
+    step === 2 && selectedLegalEntityId
+      ? `/onboarding/joiners/announcement-count?legal_entity_id=${selectedLegalEntityId}`
+      : null,
+  );
+  const legalEntityCount = entityRecipients.data?.count ?? null;
+
   const submit = async () => {
     // The stepper can be clicked ahead, so every earlier step is checked again
     // here; the first one with a problem is shown.
@@ -451,6 +466,8 @@ export function JoinerWizard({
         : undefined,
       create_login: isAdmin && createLogin,
       send_welcome_email: sendWelcome,
+      notify_manager: Boolean(manager) && notifyManager,
+      notify_active_employees: Boolean(selectedLegalEntityId) && notifyActiveEmployees,
       shift_id: fromSelect(shiftId),
       joining_request_id: form?.request_id ?? null,
       candidate_code: candidateCode,
@@ -968,6 +985,57 @@ export function JoinerWizard({
             </p>
           )}
 
+          <div className="grid gap-3 rounded-xl border p-4">
+            <div className="grid gap-1">
+              <p className="text-sm font-medium">Joining announcement email</p>
+              <p className="text-xs text-muted-foreground">
+                Optional. Sends strictly within this workspace and the joiner&apos;s legal entity.
+              </p>
+            </div>
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="joiner-notify-manager"
+                checked={Boolean(manager) && notifyManager}
+                disabled={!manager}
+                onCheckedChange={(on) => setNotifyManager(on === true)}
+                className="mt-0.5"
+              />
+              <div className="grid gap-1">
+                <Label htmlFor="joiner-notify-manager" className="font-medium">
+                  Notify reporting manager
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {manager
+                    ? `Emails ${manager.label} that the new joiner reports to them.`
+                    : "Choose a reporting manager in Job details to enable this."}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="joiner-notify-active-employees"
+                checked={Boolean(selectedLegalEntityId) && notifyActiveEmployees}
+                disabled={!selectedLegalEntityId}
+                onCheckedChange={(on) => setNotifyActiveEmployees(on === true)}
+                className="mt-0.5"
+              />
+              <div className="grid gap-1">
+                <Label htmlFor="joiner-notify-active-employees" className="font-medium">
+                  Notify active employees of this legal entity
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  {selectedLegalEntityId
+                    ? `Emails only active employees under ${selectedLegalEntityName}${
+                        legalEntityCount !== null
+                          ? ` (${pluralCount(legalEntityCount, "active employee")})`
+                          : ""
+                      }. Nobody from another legal entity or workspace receives it.`
+                    : "Choose a legal entity in Job details to enable this."}
+                </p>
+              </div>
+            </div>
+          </div>
+
           {isAdmin ? (
             <div className="grid gap-3 rounded-xl border p-4">
               <div className="flex items-start gap-3">
@@ -1123,6 +1191,15 @@ function JoinerDone({ created, actions }: { created: JoinerCreated; actions: Rea
                   : "Login created. Give them the one-time password below."
                 : "No login yet."}
             </li>
+            {(created.announcement_sent ?? 0) > 0 && (
+              <li>
+                Joining announcement emailed to{" "}
+                {pluralCount(created.announcement_sent ?? 0, "recipient")}.
+              </li>
+            )}
+            {created.announcement_error && (
+              <li className="text-destructive">{created.announcement_error}</li>
+            )}
           </ul>
         </div>
       </div>
